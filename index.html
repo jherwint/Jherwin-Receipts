@@ -119,6 +119,12 @@
                         <span class="hidden sm:inline">Install App</span>
                     </button>
 
+                    <!-- Database Config Button -->
+                    <button id="btn-open-db-modal" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-750 transition-all shadow-sm" title="Configure Cloud Database (Firebase)">
+                        <i data-lucide="database" class="w-4 h-4 text-brand-500"></i>
+                        <span class="hidden sm:inline">DB Config</span>
+                    </button>
+
                     <!-- Export CSV Button -->
                     <button id="btn-export-csv" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-750 transition-all shadow-sm" title="Download filtered receipts as CSV">
                         <i data-lucide="download" class="w-4 h-4 text-slate-500 dark:text-slate-400"></i>
@@ -168,11 +174,11 @@
                 <div class="flex items-center justify-between">
                     <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Spent</span>
                     <div class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                        <i data-lucide="dollar-sign" class="w-4 h-4"></i>
+                        <span class="text-base font-bold leading-none">₱</span>
                     </div>
                 </div>
                 <div class="mt-3 flex items-baseline gap-2">
-                    <span id="kpi-total-spent" class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">$0.00</span>
+                    <span id="kpi-total-spent" class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">₱0.00</span>
                 </div>
                 <p id="kpi-total-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Across all recorded receipts</p>
             </div>
@@ -189,7 +195,7 @@
                     <span id="kpi-receipt-count" class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">0</span>
                     <span class="text-xs font-medium text-slate-500 dark:text-slate-400">receipts</span>
                 </div>
-                <p id="kpi-count-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Avg $0.00 per receipt</p>
+                <p id="kpi-count-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Avg ₱0.00 per receipt</p>
             </div>
 
             <!-- Metric 3: Top Category -->
@@ -215,7 +221,7 @@
                     </div>
                 </div>
                 <div class="mt-3 flex items-baseline gap-2">
-                    <span id="kpi-monthly-avg" class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">$0.00</span>
+                    <span id="kpi-monthly-avg" class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">₱0.00</span>
                 </div>
                 <p id="kpi-monthly-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Based on active months</p>
             </div>
@@ -433,9 +439,9 @@
                             <input type="date" id="receipt-date" required class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
                         </div>
                         <div>
-                            <label for="receipt-amount" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Total Amount ($) <span class="text-rose-500">*</span></label>
+                            <label for="receipt-amount" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Total Amount (₱) <span class="text-rose-500">*</span></label>
                             <div class="relative">
-                                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-medium">$</span>
+                                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-medium">₱</span>
                                 <input type="number" id="receipt-amount" step="0.01" min="0.01" required placeholder="0.00" class="w-full pl-8 pr-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
                             </div>
                         </div>
@@ -553,7 +559,7 @@
                             </div>
                             <div class="text-right">
                                 <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Total Paid</span>
-                                <p id="detail-amount" class="text-2xl font-bold text-slate-900 dark:text-white">$0.00</p>
+                                <p id="detail-amount" class="text-2xl font-bold text-slate-900 dark:text-white">₱0.00</p>
                             </div>
                         </div>
 
@@ -704,6 +710,74 @@
                     <button type="button" id="btn-zoom-reset-mobile" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 font-medium">Reset (100%)</button>
                     <button type="button" id="btn-zoom-fit-mobile" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 font-medium">Fit Screen</button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 5: FIREBASE DATABASE CONFIGURATION MODAL                        -->
+    <!-- ===================================================================== -->
+    <div id="db-config-modal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="db-modal-title">
+        <div class="flex min-h-screen items-center justify-center p-4 text-center sm:p-0">
+            <div class="modal-backdrop fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" data-close-modal="db-config-modal"></div>
+
+            <div class="modal-content relative transform overflow-hidden rounded-2xl bg-white dark:bg-slate-900 text-left shadow-2xl border border-slate-200 dark:border-slate-800 transition-all sm:my-8 w-full max-w-lg">
+                <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-lg bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 flex items-center justify-center">
+                            <i data-lucide="database" class="w-4 h-4"></i>
+                        </div>
+                        <h3 id="db-modal-title" class="text-base font-bold text-slate-900 dark:text-white">Cloud Database Setup (Firebase)</h3>
+                    </div>
+                    <button type="button" data-close-modal="db-config-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <form id="db-config-form" class="p-6 space-y-4">
+                    <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                        Paste your Firebase Web App config JSON or fill in your project keys below so your receipts sync to your own <strong>Cloud Firestore</strong> database.
+                    </p>
+
+                    <div>
+                        <label for="db-json-paste" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Quick Paste Firebase Config (JSON or Object)</label>
+                        <textarea id="db-json-paste" rows="3" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full px-3.5 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all"></textarea>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="db-api-key" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">API Key <span class="text-rose-500">*</span></label>
+                            <input type="text" id="db-api-key" required placeholder="AIzaSy..." class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+                        </div>
+                        <div>
+                            <label for="db-project-id" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Project ID <span class="text-rose-500">*</span></label>
+                            <input type="text" id="db-project-id" required placeholder="jherwins-receipts" class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+                        </div>
+                        <div>
+                            <label for="db-auth-domain" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Auth Domain</label>
+                            <input type="text" id="db-auth-domain" placeholder="your-app.firebaseapp.com" class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+                        </div>
+                        <div>
+                            <label for="db-app-id" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">App ID</label>
+                            <input type="text" id="db-app-id" placeholder="1:123456:web:abcdef" class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40">
+                        </div>
+                    </div>
+
+                    <div class="pt-3 flex items-center justify-between gap-2.5 border-t border-slate-100 dark:border-slate-800">
+                        <button type="button" id="btn-clear-db-config" class="px-3.5 py-2 rounded-xl text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-all">
+                            Reset Saved Config
+                        </button>
+                        <div class="flex items-center gap-2">
+                            <button type="button" data-close-modal="db-config-modal" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">
+                                Cancel
+                            </button>
+                            <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-all shadow-sm">
+                                <i data-lucide="plug" class="w-3.5 h-3.5"></i>
+                                Save & Connect
+                            </button>
+                        </div>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
@@ -862,17 +936,37 @@
         // ---------------------------------------------------------------------
         // 3. FIREBASE INITIALIZATION & AUTHENTICATION
         // ---------------------------------------------------------------------
+        const CUSTOM_DB_STORAGE_KEY = 'jherwins_receipts_firebase_config';
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'jherwins-receipts-default';
         let db = null;
         let auth = null;
         let unsubscribeReceipts = null;
 
+        function resolveFirebaseConfig() {
+            const saved = localStorage.getItem(CUSTOM_DB_STORAGE_KEY);
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    if (parsed && parsed.apiKey && parsed.projectId) {
+                        return parsed;
+                    }
+                } catch (_) {
+                    // Ignore malformed saved config
+                }
+            }
+            if (typeof __firebase_config !== 'undefined') {
+                return JSON.parse(__firebase_config);
+            }
+            return null;
+        }
+
         async function initFirebase() {
             try {
-                if (typeof __firebase_config === 'undefined') {
-                    throw new Error("Firebase config not found in environment.");
+                const firebaseConfig = resolveFirebaseConfig();
+                if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) {
+                    throw new Error("Firebase config not found. Open DB Config to connect.");
                 }
-                const firebaseConfig = JSON.parse(__firebase_config);
+
                 const app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
@@ -893,284 +987,12 @@
                 });
             } catch (error) {
                 console.error("Firebase initialization error:", error);
-                updateSyncUI(false, "Offline Mode");
-                showToast("Cloud sync unavailable. Running in local session mode.", "warning");
+                updateSyncUI(false, "Local Session");
+                showToast("No cloud DB connected yet. Click 'DB Config' to link Firebase.", "warning");
                 // Fallback so app remains usable even if config is absent
                 document.getElementById('table-loading-state').classList.add('hidden');
-                seedSamplesLocally();
-            }
-        }
-
-        function updateSyncUI(connected, uid) {
-            const indicator = document.getElementById('sync-indicator');
-            const statusText = document.getElementById('sync-status-text');
-            const userIdDisplay = document.getElementById('user-id-display');
-
-            if (connected) {
-                indicator.className = "w-2 h-2 rounded-full bg-emerald-500";
-                statusText.textContent = "Cloud Synced";
-                userIdDisplay.textContent = uid;
-                userIdDisplay.title = `User ID: ${uid}`;
-            } else {
-                indicator.className = "w-2 h-2 rounded-full bg-rose-500";
-                statusText.textContent = "Local Session";
-                userIdDisplay.textContent = uid;
-            }
-        }
-
-        // Rule 1 & Rule 2: Strict path `/artifacts/{appId}/users/{userId}/receipts` & simple collection() query
-        function getUserReceiptsCollection(userId) {
-            return collection(db, 'artifacts', appId, 'users', userId, 'receipts');
-        }
-
-        function subscribeToReceipts(userId) {
-            if (!db || !userId) return;
-            if (unsubscribeReceipts) unsubscribeReceipts();
-
-            const receiptsCol = getUserReceiptsCollection(userId);
-            unsubscribeReceipts = onSnapshot(
-                receiptsCol,
-                async (snapshot) => {
-                    const items = [];
-                    snapshot.forEach((docSnap) => {
-                        items.push({ id: docSnap.id, ...docSnap.data() });
-                    });
-
-                    // First-time user experience: automatically populate sample receipts once if empty & never initialized
-                    if (!appState.isLoaded && items.length === 0 && !sessionStorage.getItem(`rv_seeded_${userId}`)) {
-                        sessionStorage.setItem(`rv_seeded_${userId}`, 'true');
-                        appState.isLoaded = true;
-                        await loadSampleReceiptsToFirestore();
-                        return;
-                    }
-
-                    appState.isLoaded = true;
-                    appState.receipts = items;
-                    document.getElementById('table-loading-state').classList.add('hidden');
-                    refreshApp();
-                },
-                (error) => {
-                    console.error("Firestore onSnapshot error:", error);
-                    document.getElementById('table-loading-state').classList.add('hidden');
-                    showToast("Error syncing receipts from cloud.", "error");
-                }
-            );
-        }
-
-        // ---------------------------------------------------------------------
-        // 4. CRUD OPERATIONS (FIRESTORE)
-        // ---------------------------------------------------------------------
-        async function saveReceipt(receiptData, existingId = null) {
-            if (!appState.user || !db) {
-                // Fallback local mode
-                if (existingId) {
-                    const idx = appState.receipts.findIndex(r => r.id === existingId);
-                    if (idx !== -1) appState.receipts[idx] = { id: existingId, ...receiptData };
-                } else {
-                    appState.receipts.push({ id: crypto.randomUUID(), ...receiptData });
-                }
-                refreshApp();
-                return;
-            }
-
-            const receiptsCol = getUserReceiptsCollection(appState.user.uid);
-            if (existingId) {
-                const docRef = doc(db, 'artifacts', appId, 'users', appState.user.uid, 'receipts', existingId);
-                await updateDoc(docRef, {
-                    ...receiptData,
-                    updatedAt: new Date().toISOString()
-                });
-                showToast("Receipt updated successfully.", "success");
-            } else {
-                await addDoc(receiptsCol, {
-                    ...receiptData,
-                    createdAt: new Date().toISOString()
-                });
-                showToast("New receipt added to vault.", "success");
-            }
-        }
-
-        async function deleteReceiptById(receiptId) {
-            if (!appState.user || !db) {
-                appState.receipts = appState.receipts.filter(r => r.id !== receiptId);
-                refreshApp();
-                showToast("Receipt deleted.", "info");
-                return;
-            }
-
-            try {
-                const docRef = doc(db, 'artifacts', appId, 'users', appState.user.uid, 'receipts', receiptId);
-                await deleteDoc(docRef);
-                showToast("Receipt permanently deleted.", "info");
-            } catch (err) {
-                console.error("Error deleting receipt:", err);
-                showToast("Failed to delete receipt.", "error");
-            }
-        }
-
-        async function loadSampleReceiptsToFirestore() {
-            const samples = getSampleReceipts();
-            if (!appState.user || !db) {
-                seedSamplesLocally();
-                return;
-            }
-            try {
-                const receiptsCol = getUserReceiptsCollection(appState.user.uid);
-                await Promise.all(
-                    samples.map(sample => addDoc(receiptsCol, {
-                        ...sample,
-                        createdAt: new Date().toISOString()
-                    }))
-                );
-                showToast("Sample receipts loaded!", "success");
-            } catch (err) {
-                console.error("Error loading sample data:", err);
-                showToast("Could not load sample data.", "error");
-            }
-        }
-
-        function seedSamplesLocally() {
-            appState.receipts = getSampleReceipts().map(s => ({ id: crypto.randomUUID(), ...s }));
-            refreshApp();
-        }
-
-        async function clearSampleReceipts() {
-            const sampleReceipts = appState.receipts.filter(r => r.isSample);
-            if (sampleReceipts.length === 0) return;
-
-            if (!appState.user || !db) {
-                appState.receipts = appState.receipts.filter(r => !r.isSample);
-                refreshApp();
-                showToast("Sample receipts cleared.", "info");
-                return;
-            }
-
-            try {
-                await Promise.all(
-                    sampleReceipts.map(r => {
-                        const docRef = doc(db, 'artifacts', appId, 'users', appState.user.uid, 'receipts', r.id);
-                        return deleteDoc(docRef);
-                    })
-                );
-                showToast(`Cleared ${sampleReceipts.length} sample receipts.`, "info");
-            } catch (err) {
-                console.error("Error clearing samples:", err);
-                showToast("Error clearing sample data.", "error");
-            }
-        }
-
-        // ---------------------------------------------------------------------
-        // 5. FILTERING, SORTING & METRICS COMPUTATION
-        // ---------------------------------------------------------------------
-        function applyFiltersAndSort() {
-            const { search, category, dateFrom, dateTo, sort } = appState.filters;
-            const queryStr = search.trim().toLowerCase();
-
-            let result = appState.receipts.filter(r => {
-                // Category filter
-                if (category !== 'ALL' && r.category !== category) return false;
-
-                // Date range filter
-                if (dateFrom && r.date < dateFrom) return false;
-                if (dateTo && r.date > dateTo) return false;
-
-                // Search filter
-                if (queryStr) {
-                    const matchMerchant = (r.merchant || '').toLowerCase().includes(queryStr);
-                    const matchNotes = (r.notes || '').toLowerCase().includes(queryStr);
-                    const matchPayment = (r.paymentMethod || '').toLowerCase().includes(queryStr);
-                    const matchCategory = (r.category || '').toLowerCase().includes(queryStr);
-                    if (!matchMerchant && !matchNotes && !matchPayment && !matchCategory) return false;
-                }
-
-                return true;
-            });
-
-            // In-memory sorting
-            result.sort((a, b) => {
-                switch (sort) {
-                    case 'date-asc':
-                        return a.date.localeCompare(b.date);
-                    case 'amount-desc':
-                        return Number(b.amount) - Number(a.amount);
-                    case 'amount-asc':
-                        return Number(a.amount) - Number(b.amount);
-                    case 'merchant-asc':
-                        return (a.merchant || '').localeCompare(b.merchant || '');
-                    case 'date-desc':
-                    default:
-                        return b.date.localeCompare(a.date);
-                }
-            });
-
-            appState.filteredReceipts = result;
-        }
-
-        function updateDashboardKPIs() {
-            const receipts = appState.receipts;
-            const totalSpent = receipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
-            const count = receipts.length;
-            const avgPerReceipt = count > 0 ? totalSpent / count : 0;
-
-            // Category totals
-            const categoryTotals = {};
-            const monthTotals = {};
-
-            receipts.forEach(r => {
-                const amt = Number(r.amount) || 0;
-                const cat = r.category || 'Other';
-                categoryTotals[cat] = (categoryTotals[cat] || 0) + amt;
-
-                if (r.date && r.date.length >= 7) {
-                    const ym = r.date.substring(0, 7); // YYYY-MM
-                    monthTotals[ym] = (monthTotals[ym] || 0) + amt;
-                }
-            });
-
-            // Top category
-            let topCat = '—';
-            let topCatAmount = 0;
-            Object.entries(categoryTotals).forEach(([cat, amt]) => {
-                if (amt > topCatAmount) {
-                    topCatAmount = amt;
-                    topCat = cat;
-                }
-            });
-
-            // Monthly average
-            const activeMonths = Object.keys(monthTotals).length;
-            const monthlyAvg = activeMonths > 0 ? totalSpent / activeMonths : 0;
-
-            // Update DOM
-            document.getElementById('kpi-total-spent').textContent = formatCurrency(totalSpent);
-            document.getElementById('kpi-receipt-count').textContent = count;
-            document.getElementById('kpi-count-sub').textContent = count > 0
-                ? `Avg ${formatCurrency(avgPerReceipt)} per receipt`
-                : 'No receipts recorded yet';
-
-            document.getElementById('kpi-top-category').textContent = topCat;
-            document.getElementById('kpi-top-cat-sub').textContent = topCat !== '—'
-                ? `${formatCurrency(topCatAmount)} (${Math.round((topCatAmount / totalSpent) * 100)}% of total)`
-                : 'No expenses recorded yet';
-
-            document.getElementById('kpi-monthly-avg').textContent = formatCurrency(monthlyAvg);
-            document.getElementById('kpi-monthly-sub').textContent = activeMonths > 0
-                ? `Across ${activeMonths} active month${activeMonths > 1 ? 's' : ''}`
-                : 'Based on active months';
-
-            // Sample data banner visibility
-            const hasSamples = receipts.some(r => r.isSample);
-            const sampleBanner = document.getElementById('sample-data-banner');
-            const loadSamplesBtn = document.getElementById('btn-load-samples');
-            if (hasSamples) {
-                sampleBanner.classList.remove('hidden');
-                loadSamplesBtn.classList.add('hidden');
-            } else {
-                sampleBanner.classList.add('hidden');
-                if (receipts.length === 0) {
-                    loadSamplesBtn.classList.remove('hidden');
-                } else {
-                    loadSamplesBtn.classList.add('hidden');
+                if (appState.receipts.length === 0) {
+                    seedSamplesLocally();
                 }
             }
         }
@@ -1226,7 +1048,7 @@
                 data: {
                     labels: monthLabels,
                     datasets: [{
-                        label: 'Monthly Spending ($)',
+                        label: 'Monthly Spending (₱)',
                         data: monthValues,
                         backgroundColor: appState.timelineChartType === 'bar' ? '#6366f1' : gradient,
                         borderColor: '#6366f1',
@@ -1264,7 +1086,7 @@
                             ticks: {
                                 color: textColor,
                                 font: { size: 11, family: 'Inter' },
-                                callback: (val) => '$' + val
+                                callback: (val) => '₱' + val
                             }
                         }
                     }
@@ -1472,7 +1294,7 @@
                 return;
             }
 
-            const headers = ["Receipt ID", "Merchant", "Date", "Category", "Amount ($)", "Payment Method", "Notes", "Attachment"];
+            const headers = ["Receipt ID", "Merchant", "Date", "Category", "Amount (PHP)", "Payment Method", "Notes", "Attachment"];
             const csvLines = [headers.join(",")];
 
             rowsToExport.forEach(r => {
@@ -1761,9 +1583,9 @@
         // ---------------------------------------------------------------------
         function formatCurrency(value) {
             const num = Number(value) || 0;
-            return new Intl.NumberFormat('en-US', {
+            return new Intl.NumberFormat('en-PH', {
                 style: 'currency',
-                currency: 'USD',
+                currency: 'PHP',
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2
             }).format(num);
@@ -1837,6 +1659,63 @@
             // Open Add Receipt modal
             document.getElementById('btn-open-add-modal').addEventListener('click', openAddReceiptModal);
             document.getElementById('btn-empty-add').addEventListener('click', openAddReceiptModal);
+
+            // Open DB Config modal & handle saving custom Firebase config
+            document.getElementById('btn-open-db-modal').addEventListener('click', () => {
+                const existing = resolveFirebaseConfig() || {};
+                document.getElementById('db-api-key').value = existing.apiKey || '';
+                document.getElementById('db-project-id').value = existing.projectId || '';
+                document.getElementById('db-auth-domain').value = existing.authDomain || '';
+                document.getElementById('db-app-id').value = existing.appId || '';
+                document.getElementById('db-json-paste').value = '';
+                openModal('db-config-modal');
+            });
+
+            document.getElementById('db-json-paste').addEventListener('input', (e) => {
+                const raw = e.target.value.trim();
+                if (!raw) return;
+                try {
+                    const normalized = raw.replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":');
+                    const parsed = JSON.parse(normalized);
+                    if (parsed.apiKey) document.getElementById('db-api-key').value = parsed.apiKey;
+                    if (parsed.projectId) document.getElementById('db-project-id').value = parsed.projectId;
+                    if (parsed.authDomain) document.getElementById('db-auth-domain').value = parsed.authDomain;
+                    if (parsed.appId) document.getElementById('db-app-id').value = parsed.appId;
+                } catch (_) {
+                    // Wait until valid JSON/object is typed
+                }
+            });
+
+            document.getElementById('db-config-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const apiKey = document.getElementById('db-api-key').value.trim();
+                const projectId = document.getElementById('db-project-id').value.trim();
+                const authDomain = document.getElementById('db-auth-domain').value.trim() || `${projectId}.firebaseapp.com`;
+                const fbAppId = document.getElementById('db-app-id').value.trim();
+
+                const configObj = {
+                    apiKey,
+                    authDomain,
+                    projectId,
+                    storageBucket: `${projectId}.appspot.com`,
+                    ...(fbAppId ? { appId: fbAppId } : {})
+                };
+
+                localStorage.setItem(CUSTOM_DB_STORAGE_KEY, JSON.stringify(configObj));
+                closeModal('db-config-modal');
+                document.getElementById('table-loading-state').classList.remove('hidden');
+                await initFirebase();
+            });
+
+            document.getElementById('btn-clear-db-config').addEventListener('click', () => {
+                localStorage.removeItem(CUSTOM_DB_STORAGE_KEY);
+                document.getElementById('db-api-key').value = '';
+                document.getElementById('db-project-id').value = '';
+                document.getElementById('db-auth-domain').value = '';
+                document.getElementById('db-app-id').value = '';
+                document.getElementById('db-json-paste').value = '';
+                showToast("Saved database config cleared.", "info");
+            });
 
             // Export CSV
             document.getElementById('btn-export-csv').addEventListener('click', exportReceiptsToCSV);
@@ -2140,7 +2019,7 @@
                     }
                 }
                 if (e.key === 'Escape') {
-                    ['receipt-form-modal', 'receipt-detail-modal', 'confirm-modal', 'image-lightbox-modal'].forEach(closeModal);
+                    ['receipt-form-modal', 'receipt-detail-modal', 'confirm-modal', 'image-lightbox-modal', 'db-config-modal'].forEach(closeModal);
                 }
             });
         }
