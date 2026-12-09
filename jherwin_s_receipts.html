@@ -1,0 +1,2143 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jherwin's receipts — Personal Receipt & Expense Tracker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js for clean responsive charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            200: '#c7d2fe',
+                            300: '#a5b4fc',
+                            400: '#818cf8',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            800: '#3730a3',
+                            900: '#312e81',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar for sleek UI */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.4);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(156, 163, 175, 0.7);
+        }
+        /* Smooth modal transitions */
+        .modal-backdrop {
+            transition: opacity 0.2s ease-in-out;
+        }
+        .modal-content {
+            transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease-in-out;
+        }
+        /* Subtle receipt paper zig-zag edge effect for preview */
+        .receipt-edge {
+            background-image: linear-gradient(135deg, transparent 75%, rgba(0,0,0,0.05) 75%),
+                              linear-gradient(225deg, transparent 75%, rgba(0,0,0,0.05) 75%);
+            background-size: 16px 16px;
+            background-repeat: repeat-x;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200 min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <!-- Brand Logo -->
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-brand-500/20">
+                        <i data-lucide="receipt" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-none">Jherwin's receipts</h1>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
+                            <span id="sync-indicator" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                            <span id="sync-status-text">Connecting cloud...</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Right Actions -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <!-- User ID Pill (Desktop) -->
+                    <div id="user-badge" class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700" title="Your Cloud Sync ID">
+                        <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-500"></i>
+                        <span id="user-id-display" class="max-w-[110px] truncate">Authenticating...</span>
+                    </div>
+
+                    <!-- Export CSV Button -->
+                    <button id="btn-export-csv" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-750 transition-all shadow-sm" title="Download filtered receipts as CSV">
+                        <i data-lucide="download" class="w-4 h-4 text-slate-500 dark:text-slate-400"></i>
+                        <span class="hidden sm:inline">Export CSV</span>
+                    </button>
+
+                    <!-- Dark/Light Theme Toggle -->
+                    <button id="btn-theme-toggle" class="p-2.5 rounded-xl text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all shadow-sm" aria-label="Toggle Dark Mode">
+                        <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+                        <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+                    </button>
+
+                    <!-- Primary Add Receipt Button -->
+                    <button id="btn-open-add-modal" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 active:scale-[0.98] transition-all shadow-md shadow-brand-600/20">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>Add Receipt</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8">
+
+        <!-- Sample Data Banner (Shown when sample receipts exist) -->
+        <div id="sample-data-banner" class="hidden rounded-2xl bg-gradient-to-r from-brand-50 via-indigo-50 to-sky-50 dark:from-brand-950/50 dark:via-indigo-950/40 dark:to-slate-900 border border-brand-200/80 dark:border-brand-800/50 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+            <div class="flex items-start sm:items-center gap-3">
+                <div class="p-2 rounded-xl bg-brand-100 dark:bg-brand-900/60 text-brand-600 dark:text-brand-400 shrink-0">
+                    <i data-lucide="sparkles" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Exploring with Sample Receipts</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">We've pre-loaded realistic sample expenses so you can explore charts, filters, and exports right away.</p>
+                </div>
+            </div>
+            <button id="btn-clear-samples" class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-700 dark:text-rose-300 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 transition-all shadow-sm">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                Clear Sample Data
+            </button>
+        </div>
+
+        <!-- KPI Metrics Grid -->
+        <section aria-label="Key Expense Metrics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+            <!-- Metric 1: Total Spent -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Spent</span>
+                    <div class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                        <i data-lucide="dollar-sign" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="mt-3 flex items-baseline gap-2">
+                    <span id="kpi-total-spent" class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">$0.00</span>
+                </div>
+                <p id="kpi-total-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Across all recorded receipts</p>
+            </div>
+
+            <!-- Metric 2: Receipt Count -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Receipt Count</span>
+                    <div class="w-9 h-9 rounded-xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center">
+                        <i data-lucide="file-text" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="mt-3 flex items-baseline gap-2">
+                    <span id="kpi-receipt-count" class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">0</span>
+                    <span class="text-xs font-medium text-slate-500 dark:text-slate-400">receipts</span>
+                </div>
+                <p id="kpi-count-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Avg $0.00 per receipt</p>
+            </div>
+
+            <!-- Metric 3: Top Category -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Top Category</span>
+                    <div class="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                        <i data-lucide="pie-chart" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="mt-3 flex items-baseline gap-2">
+                    <span id="kpi-top-category" class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white truncate">—</span>
+                </div>
+                <p id="kpi-top-cat-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">No expenses recorded yet</p>
+            </div>
+
+            <!-- Metric 4: Monthly Average -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Monthly Average</span>
+                    <div class="w-9 h-9 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center">
+                        <i data-lucide="calendar-range" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="mt-3 flex items-baseline gap-2">
+                    <span id="kpi-monthly-avg" class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">$0.00</span>
+                </div>
+                <p id="kpi-monthly-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Based on active months</p>
+            </div>
+        </section>
+
+        <!-- Visual Spending Breakdown Charts -->
+        <section aria-label="Spending Analytics" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Spending Over Time (Line/Bar Chart) -->
+            <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900 dark:text-white">Spending Over Time</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Monthly expense trends across your tracked receipts</p>
+                    </div>
+                    <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 self-start">
+                        <button type="button" data-chart-type="bar" class="chart-type-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all">Bar</button>
+                        <button type="button" data-chart-type="line" class="chart-type-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">Line</button>
+                    </div>
+                </div>
+                <div class="relative flex-1 min-h-[250px] w-full">
+                    <canvas id="timelineChart"></canvas>
+                    <div id="timeline-empty" class="hidden absolute inset-0 flex flex-col items-center justify-center text-slate-400 dark:text-slate-500">
+                        <i data-lucide="bar-chart-2" class="w-8 h-8 mb-2 opacity-50"></i>
+                        <span class="text-xs">Add receipts to visualize timeline</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Spending by Category (Doughnut Chart + Breakdown Legend) -->
+            <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col">
+                <div class="mb-4">
+                    <h2 class="text-base font-bold text-slate-900 dark:text-white">Spending by Category</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Proportional distribution across categories</p>
+                </div>
+                <div class="relative h-[200px] w-full flex items-center justify-center">
+                    <canvas id="categoryChart"></canvas>
+                    <div id="category-empty" class="hidden absolute inset-0 flex flex-col items-center justify-center text-slate-400 dark:text-slate-500">
+                        <i data-lucide="pie-chart" class="w-8 h-8 mb-2 opacity-50"></i>
+                        <span class="text-xs">No category data available</span>
+                    </div>
+                </div>
+                <!-- Custom Category Legend Pills -->
+                <div id="category-legend" class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2 text-xs max-h-[110px] overflow-y-auto">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Receipt List & Filter Controls -->
+        <section aria-label="Receipt Records" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+            <!-- Section Header & Filter Bar -->
+            <div class="p-5 sm:p-6 border-b border-slate-200/80 dark:border-slate-800 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                            <span>Receipts & Transactions</span>
+                            <span id="filtered-count-badge" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">0</span>
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Search, filter, inspect photos, or manage your recorded receipts</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="btn-load-samples" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/50 hover:bg-brand-100 dark:hover:bg-brand-900/50 border border-brand-200/60 dark:border-brand-800/60 transition-all">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                            Load Sample Receipts
+                        </button>
+                        <button id="btn-reset-filters" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                            Reset Filters
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Filters Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+                    <!-- Search Input -->
+                    <div class="lg:col-span-4 relative">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <input type="text" id="filter-search" placeholder="Search merchant, notes, payment..." class="w-full pl-10 pr-4 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
+                    </div>
+
+                    <!-- Category Filter -->
+                    <div class="lg:col-span-2">
+                        <select id="filter-category" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
+                            <option value="ALL">All Categories</option>
+                            <option value="Groceries">Groceries</option>
+                            <option value="Dining">Dining</option>
+                            <option value="Utilities">Utilities</option>
+                            <option value="Shopping">Shopping</option>
+                            <option value="Travel">Travel</option>
+                            <option value="Healthcare">Healthcare</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+
+                    <!-- Date From -->
+                    <div class="lg:col-span-2 relative">
+                        <input type="date" id="filter-date-from" aria-label="Start Date" title="Start Date" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
+                    </div>
+
+                    <!-- Date To -->
+                    <div class="lg:col-span-2 relative">
+                        <input type="date" id="filter-date-to" aria-label="End Date" title="End Date" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
+                    </div>
+
+                    <!-- Sort Selector -->
+                    <div class="lg:col-span-2">
+                        <select id="filter-sort" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
+                            <option value="date-desc">Newest First</option>
+                            <option value="date-asc">Oldest First</option>
+                            <option value="amount-desc">Highest Amount</option>
+                            <option value="amount-asc">Lowest Amount</option>
+                            <option value="merchant-asc">Merchant (A–Z)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Responsive Table Container -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200/80 dark:border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            <th class="py-3.5 px-5">Merchant</th>
+                            <th class="py-3.5 px-4">Date</th>
+                            <th class="py-3.5 px-4">Category</th>
+                            <th class="py-3.5 px-4 hidden md:table-cell">Payment Method</th>
+                            <th class="py-3.5 px-4 text-right">Amount</th>
+                            <th class="py-3.5 px-5 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="receipts-table-body" class="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
+                        <!-- Dynamic rows rendered here -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Loading State -->
+            <div id="table-loading-state" class="py-16 px-4 text-center">
+                <div class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 mb-3 animate-spin">
+                    <i data-lucide="loader-2" class="w-5 h-5"></i>
+                </div>
+                <p class="text-sm font-medium text-slate-700 dark:text-slate-300">Syncing your receipts...</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Connecting securely to cloud storage</p>
+            </div>
+
+            <!-- Empty State -->
+            <div id="table-empty-state" class="hidden py-16 px-4 text-center max-w-md mx-auto">
+                <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 mb-4">
+                    <i data-lucide="receipt" class="w-6 h-6"></i>
+                </div>
+                <h3 id="empty-state-title" class="text-base font-bold text-slate-900 dark:text-white">No receipts found</h3>
+                <p id="empty-state-desc" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">Start tracking your personal expenses by adding your first receipt, or load sample data to explore.</p>
+                <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                    <button id="btn-empty-add" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-all shadow-sm">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        Add Receipt
+                    </button>
+                    <button id="btn-empty-samples" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                        Load Sample Data
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-200/80 dark:border-slate-800 py-5 px-4 sm:px-6 lg:px-8 mt-auto">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <p>Jherwin's receipts — Personal Expense & Receipt Management</p>
+            <p class="flex items-center gap-1.5">
+                <i data-lucide="cloud" class="w-3.5 h-3.5 text-brand-500"></i>
+                <span>Real-time Cloud Persistence Enabled</span>
+            </p>
+        </div>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: ADD / EDIT RECEIPT MODAL                                     -->
+    <!-- ===================================================================== -->
+    <div id="receipt-form-modal" class="fixed inset-0 z-50 hidden overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        <div class="flex min-h-screen items-center justify-center p-4 text-center sm:p-0">
+            <!-- Backdrop -->
+            <div class="modal-backdrop fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" data-close-modal="receipt-form-modal"></div>
+
+            <!-- Modal Panel -->
+            <div class="modal-content relative transform overflow-hidden rounded-2xl bg-white dark:bg-slate-900 text-left shadow-2xl border border-slate-200 dark:border-slate-800 transition-all sm:my-8 w-full max-w-lg">
+                <!-- Header -->
+                <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-lg bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 flex items-center justify-center">
+                            <i data-lucide="receipt" class="w-4 h-4"></i>
+                        </div>
+                        <h3 id="form-modal-title" class="text-base font-bold text-slate-900 dark:text-white">Add New Receipt</h3>
+                    </div>
+                    <button type="button" data-close-modal="receipt-form-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- Form -->
+                <form id="receipt-form" class="p-6 space-y-4">
+                    <input type="hidden" id="receipt-id">
+
+                    <!-- Merchant Name -->
+                    <div>
+                        <label for="receipt-merchant" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Merchant Name <span class="text-rose-500">*</span></label>
+                        <input type="text" id="receipt-merchant" required placeholder="e.g., Trader Joe's, Shell, Starbucks" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
+                    </div>
+
+                    <!-- Date & Amount Row -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="receipt-date" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Date <span class="text-rose-500">*</span></label>
+                            <input type="date" id="receipt-date" required class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
+                        </div>
+                        <div>
+                            <label for="receipt-amount" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Total Amount ($) <span class="text-rose-500">*</span></label>
+                            <div class="relative">
+                                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-medium">$</span>
+                                <input type="number" id="receipt-amount" step="0.01" min="0.01" required placeholder="0.00" class="w-full pl-8 pr-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Category & Payment Method Row -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="receipt-category" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Category <span class="text-rose-500">*</span></label>
+                            <select id="receipt-category" required class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
+                                <option value="Groceries">Groceries</option>
+                                <option value="Dining">Dining</option>
+                                <option value="Utilities">Utilities</option>
+                                <option value="Shopping">Shopping</option>
+                                <option value="Travel">Travel</option>
+                                <option value="Healthcare">Healthcare</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="receipt-payment" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Payment Method</label>
+                            <select id="receipt-payment" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all">
+                                <option value="Credit Card">Credit Card</option>
+                                <option value="Debit Card">Debit Card</option>
+                                <option value="Cash">Cash</option>
+                                <option value="Apple Pay / Digital Wallet">Apple Pay / Digital Wallet</option>
+                                <option value="Bank Transfer">Bank Transfer</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Notes -->
+                    <div>
+                        <label for="receipt-notes" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Notes / Items Summary</label>
+                        <textarea id="receipt-notes" rows="2" placeholder="Optional details, tax info, or itemized summary..." class="w-full px-3.5 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all resize-none"></textarea>
+                    </div>
+
+                    <!-- Simulated Receipt Photo Attachment -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Receipt Photo Attachment (Optional)</label>
+                        <div class="border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-xl p-3.5 bg-slate-50/60 dark:bg-slate-800/40 transition-colors hover:border-brand-400 dark:hover:border-brand-500">
+                            <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+                                <label for="receipt-file-input" class="cursor-pointer inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-sm transition-all">
+                                    <i data-lucide="camera" class="w-3.5 h-3.5 text-brand-500"></i>
+                                    <span>Choose Image File</span>
+                                    <input type="file" id="receipt-file-input" accept="image/*" class="hidden">
+                                </label>
+                                <span class="text-xs text-slate-400">or</span>
+                                <button type="button" id="btn-simulate-scan" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900/60 border border-brand-200/70 dark:border-brand-800/60 transition-all">
+                                    <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
+                                    <span>Generate Digital Receipt Preview</span>
+                                </button>
+                            </div>
+
+                            <!-- Attachment Preview Box -->
+                            <div id="attachment-preview-container" class="hidden mt-3 pt-3 border-t border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-2.5 overflow-hidden">
+                                    <div class="w-10 h-10 rounded-lg bg-brand-100 dark:bg-brand-900/50 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+                                        <i data-lucide="file-check-2" class="w-5 h-5"></i>
+                                    </div>
+                                    <div class="truncate">
+                                        <p id="attachment-filename" class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">receipt_scan.jpg</p>
+                                        <p id="attachment-meta" class="text-[11px] text-slate-500 dark:text-slate-400">Ready to save with receipt</p>
+                                    </div>
+                                </div>
+                                <button type="button" id="btn-remove-attachment" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors" title="Remove attachment">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Form Actions -->
+                    <div class="pt-3 flex items-center justify-end gap-2.5 border-t border-slate-100 dark:border-slate-800">
+                        <button type="button" data-close-modal="receipt-form-modal" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">
+                            Cancel
+                        </button>
+                        <button type="submit" id="btn-save-receipt" class="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 active:scale-[0.98] transition-all shadow-md shadow-brand-600/20">
+                            <i data-lucide="check" class="w-4 h-4"></i>
+                            <span id="btn-save-text">Save Receipt</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: VIEW RECEIPT DETAILS & SIMULATED RECEIPT SHEET               -->
+    <!-- ===================================================================== -->
+    <div id="receipt-detail-modal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
+        <div class="flex min-h-screen items-center justify-center p-4 text-center sm:p-0">
+            <div class="modal-backdrop fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" data-close-modal="receipt-detail-modal"></div>
+
+            <div class="modal-content relative transform overflow-hidden rounded-2xl bg-white dark:bg-slate-900 text-left shadow-2xl border border-slate-200 dark:border-slate-800 transition-all sm:my-8 w-full max-w-md">
+                <!-- Top bar -->
+                <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                    <h3 class="text-base font-bold text-slate-900 dark:text-white">Receipt Details</h3>
+                    <button type="button" data-close-modal="receipt-detail-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- Receipt Card Content -->
+                <div class="p-6 space-y-5">
+                    <!-- Digital Receipt Slip -->
+                    <div class="bg-slate-50 dark:bg-slate-800/70 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-700/80 relative">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <span id="detail-category-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-100 text-brand-700 dark:bg-brand-900/60 dark:text-brand-300">
+                                    Category
+                                </span>
+                                <h4 id="detail-merchant" class="text-xl font-bold text-slate-900 dark:text-white mt-2">Merchant Name</h4>
+                                <p id="detail-date" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Date</p>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Total Paid</span>
+                                <p id="detail-amount" class="text-2xl font-bold text-slate-900 dark:text-white">$0.00</p>
+                            </div>
+                        </div>
+
+                        <div class="my-4 border-t border-dashed border-slate-300 dark:border-slate-700"></div>
+
+                        <dl class="space-y-2.5 text-xs">
+                            <div class="flex justify-between">
+                                <dt class="text-slate-500 dark:text-slate-400">Payment Method</dt>
+                                <dd id="detail-payment" class="font-semibold text-slate-800 dark:text-slate-200">Credit Card</dd>
+                            </div>
+                            <div class="flex justify-between">
+                                <dt class="text-slate-500 dark:text-slate-400">Reference ID</dt>
+                                <dd id="detail-ref" class="font-mono text-slate-600 dark:text-slate-300">#REC-0000</dd>
+                            </div>
+                            <div id="detail-notes-row" class="pt-1">
+                                <dt class="text-slate-500 dark:text-slate-400 mb-1">Notes</dt>
+                                <dd id="detail-notes" class="p-2.5 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70 text-slate-700 dark:text-slate-300 leading-relaxed">
+                                    No notes provided.
+                                </dd>
+                            </div>
+                        </dl>
+                    </div>
+
+                    <!-- Attached Photo / Simulated Receipt Visual -->
+                    <div id="detail-attachment-section" class="hidden space-y-2">
+                        <div class="flex items-center justify-between">
+                            <p class="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                                <i data-lucide="image" class="w-3.5 h-3.5 text-brand-500"></i>
+                                <span>Attached Receipt Image</span>
+                            </p>
+                            <button type="button" id="btn-detail-preview-zoom" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/60 hover:bg-brand-100 dark:hover:bg-brand-900/60 border border-brand-200/70 dark:border-brand-800/60 transition-all">
+                                <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+                                <span>Preview & Zoom</span>
+                            </button>
+                        </div>
+                        <div id="detail-attachment-visual" class="group relative cursor-zoom-in rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 transition-all hover:border-brand-400 dark:hover:border-brand-500" title="Click to open full-screen zoom preview">
+                            <!-- Populated dynamically with either uploaded preview or digital receipt slip -->
+                        </div>
+                    </div>
+
+                    <!-- Modal Footer Actions -->
+                    <div class="flex items-center justify-between pt-2">
+                        <button type="button" id="btn-detail-delete" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-all">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            Delete
+                        </button>
+                        <div class="flex items-center gap-2">
+                            <button type="button" data-close-modal="receipt-detail-modal" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">
+                                Close
+                            </button>
+                            <button type="button" id="btn-detail-edit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-all shadow-sm">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                Edit Receipt
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: CUSTOM CONFIRMATION MODAL (No browser alert/confirm)         -->
+    <!-- ===================================================================== -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
+        <div class="flex min-h-screen items-center justify-center p-4 text-center sm:p-0">
+            <div class="modal-backdrop fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" data-close-modal="confirm-modal"></div>
+
+            <div class="modal-content relative transform overflow-hidden rounded-2xl bg-white dark:bg-slate-900 text-left shadow-2xl border border-slate-200 dark:border-slate-800 transition-all sm:my-8 w-full max-w-sm p-6">
+                <div class="flex items-start gap-3.5">
+                    <div class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                        <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 id="confirm-title" class="text-base font-bold text-slate-900 dark:text-white">Confirm Action</h3>
+                        <p id="confirm-message" class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">Are you sure you want to proceed? This action cannot be undone.</p>
+                    </div>
+                </div>
+                <div class="mt-6 flex items-center justify-end gap-2.5">
+                    <button type="button" data-close-modal="confirm-modal" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">
+                        Cancel
+                    </button>
+                    <button type="button" id="btn-confirm-proceed" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-all shadow-sm">
+                        Confirm
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 4: RECEIPT IMAGE PREVIEW & INTERACTIVE ZOOM LIGHTBOX            -->
+    <!-- ===================================================================== -->
+    <div id="image-lightbox-modal" class="fixed inset-0 z-50 hidden select-none" role="dialog" aria-modal="true" aria-label="Receipt Image Preview">
+        <!-- Dark Backdrop -->
+        <div class="fixed inset-0 bg-slate-950/90 backdrop-blur-md transition-opacity"></div>
+
+        <!-- Lightbox Layout -->
+        <div class="relative z-10 flex flex-col w-full h-full">
+            <!-- Top Toolbar -->
+            <div class="flex items-center justify-between px-4 sm:px-6 py-3.5 bg-slate-900/80 border-b border-slate-800 text-white">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-8 h-8 rounded-lg bg-brand-600/20 text-brand-400 border border-brand-500/30 flex items-center justify-center shrink-0">
+                        <i data-lucide="scan-search" class="w-4 h-4"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 id="lightbox-title" class="text-sm font-bold text-white truncate">Receipt Preview</h3>
+                        <p id="lightbox-subtitle" class="text-[11px] text-slate-400 truncate">Scroll to zoom • Drag to pan when zoomed</p>
+                    </div>
+                </div>
+
+                <!-- Interactive Zoom Controls -->
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <div class="inline-flex items-center rounded-xl bg-slate-800/90 border border-slate-700 p-1">
+                        <button type="button" id="btn-zoom-out" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 transition-colors" title="Zoom Out (-)">
+                            <i data-lucide="zoom-out" class="w-4 h-4"></i>
+                        </button>
+                        <span id="lightbox-zoom-level" class="px-2.5 text-xs font-mono font-semibold text-slate-200 min-w-[54px] text-center">100%</span>
+                        <button type="button" id="btn-zoom-in" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 transition-colors" title="Zoom In (+)">
+                            <i data-lucide="zoom-in" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <button type="button" id="btn-zoom-reset" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-200 bg-slate-800/90 hover:bg-slate-700 border border-slate-700 transition-colors" title="Reset Zoom to 100% (0)">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                        <span>100%</span>
+                    </button>
+
+                    <button type="button" id="btn-zoom-fit" class="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-200 bg-slate-800/90 hover:bg-slate-700 border border-slate-700 transition-colors" title="Fit to Screen">
+                        <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                        <span>Fit</span>
+                    </button>
+
+                    <button type="button" data-close-modal="image-lightbox-modal" class="ml-1 p-2 rounded-xl text-slate-300 hover:text-white bg-slate-800/90 hover:bg-rose-600/80 border border-slate-700 transition-colors" title="Close Preview (Esc)">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Interactive Pan & Zoom Viewport -->
+            <div id="lightbox-viewport" class="relative flex-1 overflow-hidden flex items-center justify-center p-4 sm:p-8 cursor-grab active:cursor-grabbing">
+                <div id="lightbox-stage" class="transition-transform duration-150 ease-out origin-center will-change-transform">
+                    <!-- Dynamic Receipt Image or High-Resolution Digital Slip -->
+                </div>
+
+                <!-- Mobile Bottom Floating Zoom Bar -->
+                <div class="sm:hidden fixed bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-2 px-3 py-2 rounded-2xl bg-slate-900/90 border border-slate-700 shadow-xl text-xs text-white">
+                    <button type="button" id="btn-zoom-reset-mobile" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 font-medium">Reset (100%)</button>
+                    <button type="button" id="btn-zoom-fit-mobile" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 font-medium">Fit Screen</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- APPLICATION LOGIC & FIREBASE CLOUD SYNC                               -->
+    <!-- ===================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ---------------------------------------------------------------------
+        // 1. STATE & CATEGORY METADATA
+        // ---------------------------------------------------------------------
+        const CATEGORY_CONFIG = {
+            Groceries:  { color: '#10b981', bg: 'bg-emerald-100 dark:bg-emerald-950/70', text: 'text-emerald-700 dark:text-emerald-300', icon: 'shopping-cart' },
+            Dining:     { color: '#f59e0b', bg: 'bg-amber-100 dark:bg-amber-950/70',     text: 'text-amber-700 dark:text-amber-300',     icon: 'utensils' },
+            Utilities:  { color: '#3b82f6', bg: 'bg-blue-100 dark:bg-blue-950/70',       text: 'text-blue-700 dark:text-blue-300',       icon: 'zap' },
+            Shopping:   { color: '#8b5cf6', bg: 'bg-purple-100 dark:bg-purple-950/70',   text: 'text-purple-700 dark:text-purple-300',   icon: 'shopping-bag' },
+            Travel:     { color: '#06b6d4', bg: 'bg-cyan-100 dark:bg-cyan-950/70',       text: 'text-cyan-700 dark:text-cyan-300',       icon: 'plane' },
+            Healthcare: { color: '#f43f5e', bg: 'bg-rose-100 dark:bg-rose-950/70',       text: 'text-rose-700 dark:text-rose-300',       icon: 'heart-pulse' },
+            Other:      { color: '#64748b', bg: 'bg-slate-100 dark:bg-slate-800',        text: 'text-slate-700 dark:text-slate-300',     icon: 'tag' }
+        };
+
+        let appState = {
+            user: null,
+            receipts: [],
+            filteredReceipts: [],
+            filters: {
+                search: '',
+                category: 'ALL',
+                dateFrom: '',
+                dateTo: '',
+                sort: 'date-desc'
+            },
+            timelineChartType: 'bar',
+            currentAttachment: null, // { name, type, simulated }
+            selectedReceiptId: null,
+            confirmCallback: null,
+            isLoaded: false,
+            lightbox: {
+                isOpen: false,
+                scale: 1,
+                minScale: 0.4,
+                maxScale: 4.0,
+                panX: 0,
+                panY: 0,
+                isDragging: false,
+                startX: 0,
+                startY: 0
+            }
+        };
+
+        // Temporary session map for uploaded file blob URLs so user can preview local images during session
+        const sessionImageUrls = new Map();
+
+        let timelineChartInstance = null;
+        let categoryChartInstance = null;
+
+        // ---------------------------------------------------------------------
+        // 2. SAMPLE RECEIPTS GENERATOR
+        // ---------------------------------------------------------------------
+        function getSampleReceipts() {
+            const today = new Date();
+            const fmt = (daysAgo) => {
+                const d = new Date(today);
+                d.setDate(d.getDate() - daysAgo);
+                return d.toISOString().split('T')[0];
+            };
+
+            return [
+                {
+                    merchant: "Whole Foods Market",
+                    date: fmt(2),
+                    amount: 142.85,
+                    category: "Groceries",
+                    paymentMethod: "Credit Card",
+                    notes: "Weekly organic produce, dairy, coffee beans, and pantry staples.",
+                    attachment: { name: "wholefoods_receipt.jpg", simulated: true },
+                    isSample: true
+                },
+                {
+                    merchant: "Blue Bottle Coffee & Bistro",
+                    date: fmt(5),
+                    amount: 34.50,
+                    category: "Dining",
+                    paymentMethod: "Apple Pay / Digital Wallet",
+                    notes: "Brunch meeting with client — 2 lattes and avocado toast.",
+                    attachment: { name: "bluebottle_slip.png", simulated: true },
+                    isSample: true
+                },
+                {
+                    merchant: "ConEdison Electric & Gas",
+                    date: fmt(12),
+                    amount: 118.40,
+                    category: "Utilities",
+                    paymentMethod: "Bank Transfer",
+                    notes: "Monthly residential electricity and smart meter service.",
+                    attachment: null,
+                    isSample: true
+                },
+                {
+                    merchant: "Apple Store",
+                    date: fmt(24),
+                    amount: 249.00,
+                    category: "Shopping",
+                    paymentMethod: "Credit Card",
+                    notes: "AirPods Pro replacement & USB-C braided charging cable.",
+                    attachment: { name: "apple_invoice_8821.pdf", simulated: true },
+                    isSample: true
+                },
+                {
+                    merchant: "Delta Air Lines",
+                    date: fmt(38),
+                    amount: 386.20,
+                    category: "Travel",
+                    paymentMethod: "Credit Card",
+                    notes: "Round-trip domestic flight booking + seat selection.",
+                    attachment: { name: "delta_eticket_receipt.jpg", simulated: true },
+                    isSample: true
+                },
+                {
+                    merchant: "CVS Pharmacy",
+                    date: fmt(45),
+                    amount: 48.95,
+                    category: "Healthcare",
+                    paymentMethod: "Debit Card",
+                    notes: "Prescription refill, vitamin D3, and first-aid supplies.",
+                    attachment: null,
+                    isSample: true
+                },
+                {
+                    merchant: "Trader Joe's",
+                    date: fmt(62),
+                    amount: 96.30,
+                    category: "Groceries",
+                    paymentMethod: "Debit Card",
+                    notes: "Frozen meals, snacks, olive oil, and fresh flowers.",
+                    attachment: { name: "traderjoes_092.jpg", simulated: true },
+                    isSample: true
+                },
+                {
+                    merchant: "Osteria Mozza",
+                    date: fmt(71),
+                    amount: 164.00,
+                    category: "Dining",
+                    paymentMethod: "Credit Card",
+                    notes: "Anniversary dinner — pasta tasting & dessert.",
+                    attachment: { name: "osteria_bill.jpg", simulated: true },
+                    isSample: true
+                }
+            ];
+        }
+
+        // ---------------------------------------------------------------------
+        // 3. FIREBASE INITIALIZATION & AUTHENTICATION
+        // ---------------------------------------------------------------------
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'jherwins-receipts-default';
+        let db = null;
+        let auth = null;
+        let unsubscribeReceipts = null;
+
+        async function initFirebase() {
+            try {
+                if (typeof __firebase_config === 'undefined') {
+                    throw new Error("Firebase config not found in environment.");
+                }
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // Rule 3: Auth before queries. Prioritize custom token, fallback to anonymous.
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        appState.user = user;
+                        updateSyncUI(true, user.uid);
+                        subscribeToReceipts(user.uid);
+                    }
+                });
+            } catch (error) {
+                console.error("Firebase initialization error:", error);
+                updateSyncUI(false, "Offline Mode");
+                showToast("Cloud sync unavailable. Running in local session mode.", "warning");
+                // Fallback so app remains usable even if config is absent
+                document.getElementById('table-loading-state').classList.add('hidden');
+                seedSamplesLocally();
+            }
+        }
+
+        function updateSyncUI(connected, uid) {
+            const indicator = document.getElementById('sync-indicator');
+            const statusText = document.getElementById('sync-status-text');
+            const userIdDisplay = document.getElementById('user-id-display');
+
+            if (connected) {
+                indicator.className = "w-2 h-2 rounded-full bg-emerald-500";
+                statusText.textContent = "Cloud Synced";
+                userIdDisplay.textContent = uid;
+                userIdDisplay.title = `User ID: ${uid}`;
+            } else {
+                indicator.className = "w-2 h-2 rounded-full bg-rose-500";
+                statusText.textContent = "Local Session";
+                userIdDisplay.textContent = uid;
+            }
+        }
+
+        // Rule 1 & Rule 2: Strict path `/artifacts/{appId}/users/{userId}/receipts` & simple collection() query
+        function getUserReceiptsCollection(userId) {
+            return collection(db, 'artifacts', appId, 'users', userId, 'receipts');
+        }
+
+        function subscribeToReceipts(userId) {
+            if (!db || !userId) return;
+            if (unsubscribeReceipts) unsubscribeReceipts();
+
+            const receiptsCol = getUserReceiptsCollection(userId);
+            unsubscribeReceipts = onSnapshot(
+                receiptsCol,
+                async (snapshot) => {
+                    const items = [];
+                    snapshot.forEach((docSnap) => {
+                        items.push({ id: docSnap.id, ...docSnap.data() });
+                    });
+
+                    // First-time user experience: automatically populate sample receipts once if empty & never initialized
+                    if (!appState.isLoaded && items.length === 0 && !sessionStorage.getItem(`rv_seeded_${userId}`)) {
+                        sessionStorage.setItem(`rv_seeded_${userId}`, 'true');
+                        appState.isLoaded = true;
+                        await loadSampleReceiptsToFirestore();
+                        return;
+                    }
+
+                    appState.isLoaded = true;
+                    appState.receipts = items;
+                    document.getElementById('table-loading-state').classList.add('hidden');
+                    refreshApp();
+                },
+                (error) => {
+                    console.error("Firestore onSnapshot error:", error);
+                    document.getElementById('table-loading-state').classList.add('hidden');
+                    showToast("Error syncing receipts from cloud.", "error");
+                }
+            );
+        }
+
+        // ---------------------------------------------------------------------
+        // 4. CRUD OPERATIONS (FIRESTORE)
+        // ---------------------------------------------------------------------
+        async function saveReceipt(receiptData, existingId = null) {
+            if (!appState.user || !db) {
+                // Fallback local mode
+                if (existingId) {
+                    const idx = appState.receipts.findIndex(r => r.id === existingId);
+                    if (idx !== -1) appState.receipts[idx] = { id: existingId, ...receiptData };
+                } else {
+                    appState.receipts.push({ id: crypto.randomUUID(), ...receiptData });
+                }
+                refreshApp();
+                return;
+            }
+
+            const receiptsCol = getUserReceiptsCollection(appState.user.uid);
+            if (existingId) {
+                const docRef = doc(db, 'artifacts', appId, 'users', appState.user.uid, 'receipts', existingId);
+                await updateDoc(docRef, {
+                    ...receiptData,
+                    updatedAt: new Date().toISOString()
+                });
+                showToast("Receipt updated successfully.", "success");
+            } else {
+                await addDoc(receiptsCol, {
+                    ...receiptData,
+                    createdAt: new Date().toISOString()
+                });
+                showToast("New receipt added to vault.", "success");
+            }
+        }
+
+        async function deleteReceiptById(receiptId) {
+            if (!appState.user || !db) {
+                appState.receipts = appState.receipts.filter(r => r.id !== receiptId);
+                refreshApp();
+                showToast("Receipt deleted.", "info");
+                return;
+            }
+
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'users', appState.user.uid, 'receipts', receiptId);
+                await deleteDoc(docRef);
+                showToast("Receipt permanently deleted.", "info");
+            } catch (err) {
+                console.error("Error deleting receipt:", err);
+                showToast("Failed to delete receipt.", "error");
+            }
+        }
+
+        async function loadSampleReceiptsToFirestore() {
+            const samples = getSampleReceipts();
+            if (!appState.user || !db) {
+                seedSamplesLocally();
+                return;
+            }
+            try {
+                const receiptsCol = getUserReceiptsCollection(appState.user.uid);
+                await Promise.all(
+                    samples.map(sample => addDoc(receiptsCol, {
+                        ...sample,
+                        createdAt: new Date().toISOString()
+                    }))
+                );
+                showToast("Sample receipts loaded!", "success");
+            } catch (err) {
+                console.error("Error loading sample data:", err);
+                showToast("Could not load sample data.", "error");
+            }
+        }
+
+        function seedSamplesLocally() {
+            appState.receipts = getSampleReceipts().map(s => ({ id: crypto.randomUUID(), ...s }));
+            refreshApp();
+        }
+
+        async function clearSampleReceipts() {
+            const sampleReceipts = appState.receipts.filter(r => r.isSample);
+            if (sampleReceipts.length === 0) return;
+
+            if (!appState.user || !db) {
+                appState.receipts = appState.receipts.filter(r => !r.isSample);
+                refreshApp();
+                showToast("Sample receipts cleared.", "info");
+                return;
+            }
+
+            try {
+                await Promise.all(
+                    sampleReceipts.map(r => {
+                        const docRef = doc(db, 'artifacts', appId, 'users', appState.user.uid, 'receipts', r.id);
+                        return deleteDoc(docRef);
+                    })
+                );
+                showToast(`Cleared ${sampleReceipts.length} sample receipts.`, "info");
+            } catch (err) {
+                console.error("Error clearing samples:", err);
+                showToast("Error clearing sample data.", "error");
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 5. FILTERING, SORTING & METRICS COMPUTATION
+        // ---------------------------------------------------------------------
+        function applyFiltersAndSort() {
+            const { search, category, dateFrom, dateTo, sort } = appState.filters;
+            const queryStr = search.trim().toLowerCase();
+
+            let result = appState.receipts.filter(r => {
+                // Category filter
+                if (category !== 'ALL' && r.category !== category) return false;
+
+                // Date range filter
+                if (dateFrom && r.date < dateFrom) return false;
+                if (dateTo && r.date > dateTo) return false;
+
+                // Search filter
+                if (queryStr) {
+                    const matchMerchant = (r.merchant || '').toLowerCase().includes(queryStr);
+                    const matchNotes = (r.notes || '').toLowerCase().includes(queryStr);
+                    const matchPayment = (r.paymentMethod || '').toLowerCase().includes(queryStr);
+                    const matchCategory = (r.category || '').toLowerCase().includes(queryStr);
+                    if (!matchMerchant && !matchNotes && !matchPayment && !matchCategory) return false;
+                }
+
+                return true;
+            });
+
+            // In-memory sorting
+            result.sort((a, b) => {
+                switch (sort) {
+                    case 'date-asc':
+                        return a.date.localeCompare(b.date);
+                    case 'amount-desc':
+                        return Number(b.amount) - Number(a.amount);
+                    case 'amount-asc':
+                        return Number(a.amount) - Number(b.amount);
+                    case 'merchant-asc':
+                        return (a.merchant || '').localeCompare(b.merchant || '');
+                    case 'date-desc':
+                    default:
+                        return b.date.localeCompare(a.date);
+                }
+            });
+
+            appState.filteredReceipts = result;
+        }
+
+        function updateDashboardKPIs() {
+            const receipts = appState.receipts;
+            const totalSpent = receipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+            const count = receipts.length;
+            const avgPerReceipt = count > 0 ? totalSpent / count : 0;
+
+            // Category totals
+            const categoryTotals = {};
+            const monthTotals = {};
+
+            receipts.forEach(r => {
+                const amt = Number(r.amount) || 0;
+                const cat = r.category || 'Other';
+                categoryTotals[cat] = (categoryTotals[cat] || 0) + amt;
+
+                if (r.date && r.date.length >= 7) {
+                    const ym = r.date.substring(0, 7); // YYYY-MM
+                    monthTotals[ym] = (monthTotals[ym] || 0) + amt;
+                }
+            });
+
+            // Top category
+            let topCat = '—';
+            let topCatAmount = 0;
+            Object.entries(categoryTotals).forEach(([cat, amt]) => {
+                if (amt > topCatAmount) {
+                    topCatAmount = amt;
+                    topCat = cat;
+                }
+            });
+
+            // Monthly average
+            const activeMonths = Object.keys(monthTotals).length;
+            const monthlyAvg = activeMonths > 0 ? totalSpent / activeMonths : 0;
+
+            // Update DOM
+            document.getElementById('kpi-total-spent').textContent = formatCurrency(totalSpent);
+            document.getElementById('kpi-receipt-count').textContent = count;
+            document.getElementById('kpi-count-sub').textContent = count > 0
+                ? `Avg ${formatCurrency(avgPerReceipt)} per receipt`
+                : 'No receipts recorded yet';
+
+            document.getElementById('kpi-top-category').textContent = topCat;
+            document.getElementById('kpi-top-cat-sub').textContent = topCat !== '—'
+                ? `${formatCurrency(topCatAmount)} (${Math.round((topCatAmount / totalSpent) * 100)}% of total)`
+                : 'No expenses recorded yet';
+
+            document.getElementById('kpi-monthly-avg').textContent = formatCurrency(monthlyAvg);
+            document.getElementById('kpi-monthly-sub').textContent = activeMonths > 0
+                ? `Across ${activeMonths} active month${activeMonths > 1 ? 's' : ''}`
+                : 'Based on active months';
+
+            // Sample data banner visibility
+            const hasSamples = receipts.some(r => r.isSample);
+            const sampleBanner = document.getElementById('sample-data-banner');
+            const loadSamplesBtn = document.getElementById('btn-load-samples');
+            if (hasSamples) {
+                sampleBanner.classList.remove('hidden');
+                loadSamplesBtn.classList.add('hidden');
+            } else {
+                sampleBanner.classList.add('hidden');
+                if (receipts.length === 0) {
+                    loadSamplesBtn.classList.remove('hidden');
+                } else {
+                    loadSamplesBtn.classList.add('hidden');
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 6. CHARTS RENDERING (Chart.js)
+        // ---------------------------------------------------------------------
+        function renderCharts() {
+            const receipts = appState.receipts;
+            const isDark = document.documentElement.classList.contains('dark');
+            const textColor = isDark ? '#94a3b8' : '#64748b';
+            const gridColor = isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(15, 23, 42, 0.06)';
+
+            // --- A. Timeline Chart (Spending Over Time) ---
+            const timelineEmpty = document.getElementById('timeline-empty');
+            const timelineCanvas = document.getElementById('timelineChart');
+
+            if (receipts.length === 0) {
+                timelineEmpty.classList.remove('hidden');
+                timelineCanvas.classList.add('opacity-0');
+            } else {
+                timelineEmpty.classList.add('hidden');
+                timelineCanvas.classList.remove('opacity-0');
+            }
+
+            // Aggregate by YYYY-MM
+            const monthMap = {};
+            receipts.forEach(r => {
+                if (!r.date) return;
+                const ym = r.date.substring(0, 7);
+                monthMap[ym] = (monthMap[ym] || 0) + (Number(r.amount) || 0);
+            });
+
+            const sortedMonths = Object.keys(monthMap).sort();
+            const monthLabels = sortedMonths.map(ym => {
+                const [y, m] = ym.split('-');
+                const dateObj = new Date(Number(y), Number(m) - 1, 1);
+                return dateObj.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+            });
+            const monthValues = sortedMonths.map(ym => Number(monthMap[ym].toFixed(2)));
+
+            if (timelineChartInstance) {
+                timelineChartInstance.destroy();
+            }
+
+            const ctxTimeline = timelineCanvas.getContext('2d');
+            const gradient = ctxTimeline.createLinearGradient(0, 0, 0, 260);
+            gradient.addColorStop(0, 'rgba(99, 102, 241, 0.45)');
+            gradient.addColorStop(1, 'rgba(99, 102, 241, 0.02)');
+
+            timelineChartInstance = new Chart(ctxTimeline, {
+                type: appState.timelineChartType,
+                data: {
+                    labels: monthLabels,
+                    datasets: [{
+                        label: 'Monthly Spending ($)',
+                        data: monthValues,
+                        backgroundColor: appState.timelineChartType === 'bar' ? '#6366f1' : gradient,
+                        borderColor: '#6366f1',
+                        borderWidth: 2,
+                        borderRadius: appState.timelineChartType === 'bar' ? 8 : 0,
+                        fill: appState.timelineChartType === 'line',
+                        tension: 0.35,
+                        pointBackgroundColor: '#4f46e5',
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: isDark ? '#1e293b' : '#0f172a',
+                            padding: 10,
+                            cornerRadius: 10,
+                            callbacks: {
+                                label: (ctx) => ` ${formatCurrency(ctx.parsed.y)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: textColor, font: { size: 11, family: 'Inter' } }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: gridColor },
+                            ticks: {
+                                color: textColor,
+                                font: { size: 11, family: 'Inter' },
+                                callback: (val) => '$' + val
+                            }
+                        }
+                    }
+                }
+            });
+
+            // --- B. Category Doughnut Chart ---
+            const categoryEmpty = document.getElementById('category-empty');
+            const categoryCanvas = document.getElementById('categoryChart');
+            const legendContainer = document.getElementById('category-legend');
+
+            if (receipts.length === 0) {
+                categoryEmpty.classList.remove('hidden');
+                categoryCanvas.classList.add('opacity-0');
+                legendContainer.innerHTML = '';
+            } else {
+                categoryEmpty.classList.add('hidden');
+                categoryCanvas.classList.remove('opacity-0');
+            }
+
+            const catMap = {};
+            let totalAll = 0;
+            receipts.forEach(r => {
+                const cat = r.category || 'Other';
+                const amt = Number(r.amount) || 0;
+                catMap[cat] = (catMap[cat] || 0) + amt;
+                totalAll += amt;
+            });
+
+            const sortedCats = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+            const catLabels = sortedCats.map(([c]) => c);
+            const catValues = sortedCats.map(([, v]) => Number(v.toFixed(2)));
+            const catColors = catLabels.map(c => (CATEGORY_CONFIG[c] || CATEGORY_CONFIG.Other).color);
+
+            if (categoryChartInstance) {
+                categoryChartInstance.destroy();
+            }
+
+            const ctxCategory = categoryCanvas.getContext('2d');
+            categoryChartInstance = new Chart(ctxCategory, {
+                type: 'doughnut',
+                data: {
+                    labels: catLabels,
+                    datasets: [{
+                        data: catValues,
+                        backgroundColor: catColors,
+                        borderWidth: 2,
+                        borderColor: isDark ? '#0f172a' : '#ffffff',
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '68%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: isDark ? '#1e293b' : '#0f172a',
+                            padding: 10,
+                            cornerRadius: 10,
+                            callbacks: {
+                                label: (ctx) => {
+                                    const val = ctx.parsed;
+                                    const pct = totalAll > 0 ? Math.round((val / totalAll) * 100) : 0;
+                                    return ` ${ctx.label}: ${formatCurrency(val)} (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Build clean custom legend grid
+            legendContainer.innerHTML = sortedCats.map(([cat, val]) => {
+                const color = (CATEGORY_CONFIG[cat] || CATEGORY_CONFIG.Other).color;
+                const pct = totalAll > 0 ? Math.round((val / totalAll) * 100) : 0;
+                return `
+                    <div class="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                        <div class="flex items-center gap-1.5 truncate">
+                            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${color}"></span>
+                            <span class="font-medium text-slate-700 dark:text-slate-300 truncate">${escapeHtml(cat)}</span>
+                        </div>
+                        <span class="font-semibold text-slate-900 dark:text-white shrink-0">${pct}%</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ---------------------------------------------------------------------
+        // 7. RECEIPTS TABLE RENDERING
+        // ---------------------------------------------------------------------
+        function renderReceiptsTable() {
+            const tbody = document.getElementById('receipts-table-body');
+            const emptyState = document.getElementById('table-empty-state');
+            const badge = document.getElementById('filtered-count-badge');
+            const resetFiltersBtn = document.getElementById('btn-reset-filters');
+
+            const filtered = appState.filteredReceipts;
+            badge.textContent = filtered.length;
+
+            // Show reset button if any filter is active
+            const isFiltered = appState.filters.search !== '' ||
+                               appState.filters.category !== 'ALL' ||
+                               appState.filters.dateFrom !== '' ||
+                               appState.filters.dateTo !== '';
+            if (isFiltered) {
+                resetFiltersBtn.classList.remove('hidden');
+            } else {
+                resetFiltersBtn.classList.add('hidden');
+            }
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                const titleEl = document.getElementById('empty-state-title');
+                const descEl = document.getElementById('empty-state-desc');
+                if (appState.receipts.length > 0 && isFiltered) {
+                    titleEl.textContent = "No matching receipts";
+                    descEl.textContent = "Try adjusting your search query, category, or date range filters.";
+                } else {
+                    titleEl.textContent = "No receipts recorded yet";
+                    descEl.textContent = "Start tracking your personal expenses by adding your first receipt, or load sample data to explore.";
+                }
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            tbody.innerHTML = filtered.map(r => {
+                const catMeta = CATEGORY_CONFIG[r.category] || CATEGORY_CONFIG.Other;
+                const formattedDate = formatDisplayDate(r.date);
+                const hasAttachment = Boolean(r.attachment);
+
+                return `
+                    <tr class="group hover:bg-slate-50/90 dark:hover:bg-slate-800/40 transition-colors cursor-pointer" data-row-id="${r.id}">
+                        <td class="py-3.5 px-5">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-xl ${catMeta.bg} ${catMeta.text} flex items-center justify-center shrink-0">
+                                    <i data-lucide="${catMeta.icon}" class="w-4 h-4"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-2">
+                                        <p class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(r.merchant)}</p>
+                                        ${r.isSample ? '<span class="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide rounded bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60">Sample</span>' : ''}
+                                        ${hasAttachment ? `<button type="button" data-action="preview" data-id="${r.id}" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/60 hover:bg-brand-100 dark:hover:bg-brand-900/60 transition-colors" title="Preview Receipt Image"><i data-lucide="paperclip" class="w-3 h-3"></i><span>Receipt</span></button>` : ''}
+                                    </div>
+                                    ${r.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[220px] sm:max-w-[300px]">${escapeHtml(r.notes)}</p>` : ''}
+                                </div>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap text-slate-600 dark:text-slate-300 text-xs sm:text-sm">
+                            ${formattedDate}
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${catMeta.bg} ${catMeta.text}">
+                                ${escapeHtml(r.category)}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap text-slate-500 dark:text-slate-400 text-xs hidden md:table-cell">
+                            ${escapeHtml(r.paymentMethod || 'Card')}
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap text-right font-bold text-slate-900 dark:text-white">
+                            ${formatCurrency(r.amount)}
+                        </td>
+                        <td class="py-3.5 px-5 whitespace-nowrap text-right">
+                            <div class="inline-flex items-center justify-end gap-1" onclick="event.stopPropagation()">
+                                <button type="button" data-action="preview" data-id="${r.id}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-brand-600 dark:text-brand-400 bg-brand-50/80 dark:bg-brand-950/50 hover:bg-brand-100 dark:hover:bg-brand-900/70 transition-colors" title="Preview Receipt Image with Zoom">
+                                    <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+                                    <span class="hidden sm:inline">Preview</span>
+                                </button>
+                                <button type="button" data-action="view" data-id="${r.id}" class="p-2 rounded-lg text-slate-500 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-950/50 transition-colors" title="View Details">
+                                    <i data-lucide="eye" class="w-4 h-4"></i>
+                                </button>
+                                <button type="button" data-action="edit" data-id="${r.id}" class="p-2 rounded-lg text-slate-500 hover:text-amber-600 dark:text-slate-400 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/50 transition-colors" title="Edit Receipt">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </button>
+                                <button type="button" data-action="delete" data-id="${r.id}" class="p-2 rounded-lg text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors" title="Delete Receipt">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function refreshApp() {
+            applyFiltersAndSort();
+            updateDashboardKPIs();
+            renderCharts();
+            renderReceiptsTable();
+            lucide.createIcons();
+        }
+
+        // ---------------------------------------------------------------------
+        // 8. CSV EXPORT FUNCTIONALITY
+        // ---------------------------------------------------------------------
+        function exportReceiptsToCSV() {
+            const rowsToExport = appState.filteredReceipts;
+            if (rowsToExport.length === 0) {
+                showToast("No receipts available to export.", "warning");
+                return;
+            }
+
+            const headers = ["Receipt ID", "Merchant", "Date", "Category", "Amount ($)", "Payment Method", "Notes", "Attachment"];
+            const csvLines = [headers.join(",")];
+
+            rowsToExport.forEach(r => {
+                const escapeCSV = (val) => {
+                    const str = String(val ?? '').replace(/"/g, '""');
+                    return `"${str}"`;
+                };
+                csvLines.push([
+                    escapeCSV(r.id),
+                    escapeCSV(r.merchant),
+                    escapeCSV(r.date),
+                    escapeCSV(r.category),
+                    Number(r.amount || 0).toFixed(2),
+                    escapeCSV(r.paymentMethod || ''),
+                    escapeCSV(r.notes || ''),
+                    escapeCSV(r.attachment ? r.attachment.name : 'None')
+                ].join(","));
+            });
+
+            const csvBlob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(csvBlob);
+            const link = document.createElement("a");
+            const dateStamp = new Date().toISOString().split('T')[0];
+            link.href = url;
+            link.setAttribute("download", `receipts_export_${dateStamp}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast(`Exported ${rowsToExport.length} receipt(s) to CSV.`, "success");
+        }
+
+        // ---------------------------------------------------------------------
+        // 9. MODALS & INTERACTION HANDLERS
+        // ---------------------------------------------------------------------
+        function openModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (!modal) return;
+            modal.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden');
+            lucide.createIcons();
+        }
+
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (!modal) return;
+            modal.classList.add('hidden');
+            if (modalId === 'image-lightbox-modal') {
+                appState.lightbox.isOpen = false;
+            }
+            const anyOpen = ['receipt-form-modal', 'receipt-detail-modal', 'confirm-modal', 'image-lightbox-modal']
+                .some(id => !document.getElementById(id).classList.contains('hidden'));
+            if (!anyOpen) {
+                document.body.classList.remove('overflow-hidden');
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // RECEIPT IMAGE PREVIEW LIGHTBOX & ZOOM ENGINE
+        // ---------------------------------------------------------------------
+        function buildDigitalReceiptSlipHTML(receipt, large = false) {
+            const paddingClass = large ? 'p-7 sm:p-9 w-[340px] sm:w-[420px]' : 'p-4';
+            const titleSize = large ? 'text-lg' : 'text-xs';
+            const bodySize = large ? 'text-sm' : 'text-xs';
+            return `
+                <div class="${paddingClass} bg-amber-50 dark:bg-slate-900 font-mono ${bodySize} text-slate-800 dark:text-slate-200 space-y-3 rounded-xl shadow-2xl border border-amber-200/80 dark:border-slate-700">
+                    <div class="text-center border-b border-dashed border-slate-400/60 dark:border-slate-700 pb-3">
+                        <p class="font-bold uppercase tracking-wider text-slate-950 dark:text-white ${titleSize}">${escapeHtml(receipt.merchant)}</p>
+                        <p class="text-[11px] text-slate-500 mt-1">DIGITAL RECEIPT COPY • ${escapeHtml(receipt.date)}</p>
+                        <p class="text-[10px] text-slate-400 mt-0.5">REF #${receipt.id.slice(0, 8).toUpperCase()}</p>
+                    </div>
+                    <div class="space-y-2 py-1">
+                        <div class="flex justify-between">
+                            <span class="text-slate-600 dark:text-slate-400">CATEGORY</span>
+                            <span class="font-semibold">${escapeHtml(receipt.category.toUpperCase())}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-600 dark:text-slate-400">PAYMENT</span>
+                            <span class="font-semibold">${escapeHtml((receipt.paymentMethod || 'CARD').toUpperCase())}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-600 dark:text-slate-400">STATUS</span>
+                            <span class="text-emerald-600 dark:text-emerald-400 font-bold">APPROVED</span>
+                        </div>
+                        ${receipt.notes ? `
+                        <div class="pt-2 border-t border-dotted border-slate-300 dark:border-slate-700">
+                            <p class="text-[11px] text-slate-500 uppercase mb-1">Item / Memo Details</p>
+                            <p class="text-xs leading-relaxed text-slate-700 dark:text-slate-300">${escapeHtml(receipt.notes)}</p>
+                        </div>` : ''}
+                    </div>
+                    <div class="border-t-2 border-dashed border-slate-400/60 dark:border-slate-700 pt-3 flex justify-between items-baseline font-bold text-slate-950 dark:text-white ${large ? 'text-base' : 'text-xs'}">
+                        <span>TOTAL PAID</span>
+                        <span>${formatCurrency(receipt.amount)}</span>
+                    </div>
+                    <p class="text-[10px] text-center text-slate-400 pt-1">
+                        ${receipt.attachment ? `File: ${escapeHtml(receipt.attachment.name)}` : 'Generated Receipt Preview'}
+                    </p>
+                </div>
+            `;
+        }
+
+        function openImageLightbox(receiptId) {
+            const receipt = appState.receipts.find(r => r.id === receiptId);
+            if (!receipt) return;
+
+            appState.selectedReceiptId = receiptId;
+            const stage = document.getElementById('lightbox-stage');
+            const titleEl = document.getElementById('lightbox-title');
+            const subtitleEl = document.getElementById('lightbox-subtitle');
+
+            titleEl.textContent = `${receipt.merchant} — ${formatCurrency(receipt.amount)}`;
+            subtitleEl.textContent = `${formatDisplayDate(receipt.date)} • ${receipt.attachment ? receipt.attachment.name : 'Digital Receipt Preview'} • Scroll to zoom, drag to pan`;
+
+            const blobUrl = receipt.attachment && receipt.attachment.sessionKey
+                ? sessionImageUrls.get(receipt.attachment.sessionKey)
+                : null;
+
+            if (blobUrl) {
+                stage.innerHTML = `
+                    <img id="lightbox-target-img" src="${blobUrl}" alt="${escapeHtml(receipt.merchant)} receipt" draggable="false" class="max-h-[78vh] max-w-[90vw] w-auto h-auto rounded-xl shadow-2xl object-contain bg-white" />
+                `;
+            } else {
+                stage.innerHTML = buildDigitalReceiptSlipHTML(receipt, true);
+            }
+
+            // Reset zoom & pan state
+            appState.lightbox.isOpen = true;
+            appState.lightbox.scale = 1;
+            appState.lightbox.panX = 0;
+            appState.lightbox.panY = 0;
+            applyLightboxTransform();
+
+            openModal('image-lightbox-modal');
+        }
+
+        function applyLightboxTransform() {
+            const stage = document.getElementById('lightbox-stage');
+            const zoomLabel = document.getElementById('lightbox-zoom-level');
+            const { scale, panX, panY } = appState.lightbox;
+
+            if (stage) {
+                stage.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+            }
+            if (zoomLabel) {
+                zoomLabel.textContent = `${Math.round(scale * 100)}%`;
+            }
+        }
+
+        function adjustLightboxZoom(delta) {
+            const lb = appState.lightbox;
+            const nextScale = Math.min(lb.maxScale, Math.max(lb.minScale, Number((lb.scale + delta).toFixed(2))));
+            lb.scale = nextScale;
+            if (nextScale <= 1) {
+                lb.panX = 0;
+                lb.panY = 0;
+            }
+            applyLightboxTransform();
+        }
+
+        function resetLightboxZoom() {
+            const lb = appState.lightbox;
+            lb.scale = 1;
+            lb.panX = 0;
+            lb.panY = 0;
+            applyLightboxTransform();
+        }
+
+        function fitLightboxToScreen() {
+            const lb = appState.lightbox;
+            lb.scale = 1.25;
+            lb.panX = 0;
+            lb.panY = 0;
+            applyLightboxTransform();
+        }
+
+        function openAddReceiptModal() {
+            document.getElementById('receipt-form').reset();
+            document.getElementById('receipt-id').value = '';
+            document.getElementById('form-modal-title').textContent = 'Add New Receipt';
+            document.getElementById('btn-save-text').textContent = 'Save Receipt';
+            // Default date to today
+            document.getElementById('receipt-date').value = new Date().toISOString().split('T')[0];
+            appState.currentAttachment = null;
+            updateAttachmentPreviewUI();
+            openModal('receipt-form-modal');
+        }
+
+        function openEditReceiptModal(receiptId) {
+            const receipt = appState.receipts.find(r => r.id === receiptId);
+            if (!receipt) return;
+
+            document.getElementById('receipt-id').value = receipt.id;
+            document.getElementById('receipt-merchant').value = receipt.merchant || '';
+            document.getElementById('receipt-date').value = receipt.date || '';
+            document.getElementById('receipt-amount').value = Number(receipt.amount || 0).toFixed(2);
+            document.getElementById('receipt-category').value = receipt.category || 'Other';
+            document.getElementById('receipt-payment').value = receipt.paymentMethod || 'Credit Card';
+            document.getElementById('receipt-notes').value = receipt.notes || '';
+
+            document.getElementById('form-modal-title').textContent = 'Edit Receipt';
+            document.getElementById('btn-save-text').textContent = 'Update Receipt';
+
+            appState.currentAttachment = receipt.attachment ? { ...receipt.attachment } : null;
+            updateAttachmentPreviewUI();
+            openModal('receipt-form-modal');
+        }
+
+        function openReceiptDetailModal(receiptId) {
+            const receipt = appState.receipts.find(r => r.id === receiptId);
+            if (!receipt) return;
+
+            appState.selectedReceiptId = receiptId;
+            const catMeta = CATEGORY_CONFIG[receipt.category] || CATEGORY_CONFIG.Other;
+
+            const badge = document.getElementById('detail-category-badge');
+            badge.className = `inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${catMeta.bg} ${catMeta.text}`;
+            badge.textContent = receipt.category;
+
+            document.getElementById('detail-merchant').textContent = receipt.merchant;
+            document.getElementById('detail-date').textContent = formatDisplayDate(receipt.date);
+            document.getElementById('detail-amount').textContent = formatCurrency(receipt.amount);
+            document.getElementById('detail-payment').textContent = receipt.paymentMethod || 'Credit Card';
+            document.getElementById('detail-ref').textContent = `#${receipt.id.slice(0, 8).toUpperCase()}`;
+
+            const notesEl = document.getElementById('detail-notes');
+            notesEl.textContent = receipt.notes && receipt.notes.trim() !== ''
+                ? receipt.notes
+                : 'No additional notes recorded for this receipt.';
+
+            // Attachment / Digital Receipt Preview
+            const attSection = document.getElementById('detail-attachment-section');
+            const attVisual = document.getElementById('detail-attachment-visual');
+
+            if (receipt.attachment) {
+                attSection.classList.remove('hidden');
+                const blobUrl = sessionImageUrls.get(receipt.attachment.sessionKey);
+
+                if (blobUrl) {
+                    attVisual.innerHTML = `
+                        <div class="relative bg-slate-100 dark:bg-slate-900 flex flex-col items-center p-3">
+                            <img src="${blobUrl}" alt="Receipt scan" class="max-h-56 w-auto rounded-lg object-contain shadow-sm" onerror="this.style.display='none'">
+                            <span class="text-[11px] text-slate-500 mt-2 flex items-center gap-1">
+                                <i data-lucide="zoom-in" class="w-3 h-3 text-brand-500"></i>
+                                <span>${escapeHtml(receipt.attachment.name)} (Click to zoom)</span>
+                            </span>
+                        </div>
+                    `;
+                } else {
+                    // Simulated crisp digital thermal receipt graphic
+                    attVisual.innerHTML = buildDigitalReceiptSlipHTML(receipt, false);
+                }
+            } else {
+                attSection.classList.add('hidden');
+                attVisual.innerHTML = '';
+            }
+
+            openModal('receipt-detail-modal');
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            appState.confirmCallback = onConfirm;
+            openModal('confirm-modal');
+        }
+
+        function updateAttachmentPreviewUI() {
+            const container = document.getElementById('attachment-preview-container');
+            const filenameEl = document.getElementById('attachment-filename');
+            const metaEl = document.getElementById('attachment-meta');
+
+            if (appState.currentAttachment) {
+                container.classList.remove('hidden');
+                filenameEl.textContent = appState.currentAttachment.name;
+                metaEl.textContent = appState.currentAttachment.simulated
+                    ? 'Simulated digital receipt slip attached'
+                    : 'Image file attached';
+            } else {
+                container.classList.add('hidden');
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 10. HELPERS & TOAST NOTIFICATIONS
+        // ---------------------------------------------------------------------
+        function formatCurrency(value) {
+            const num = Number(value) || 0;
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(num);
+        }
+
+        function formatDisplayDate(isoDate) {
+            if (!isoDate) return '—';
+            const [y, m, d] = isoDate.split('-');
+            if (!y || !m || !d) return isoDate;
+            const dateObj = new Date(Number(y), Number(m) - 1, Number(d));
+            return dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const styles = {
+                success: 'bg-emerald-600 text-white',
+                error:   'bg-rose-600 text-white',
+                warning: 'bg-amber-600 text-white',
+                info:    'bg-slate-800 dark:bg-slate-700 text-white'
+            };
+
+            const icons = {
+                success: 'check-circle-2',
+                error:   'alert-circle',
+                warning: 'alert-triangle',
+                info:    'info'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-xs font-medium transform transition-all duration-300 translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i>
+                <span>${escapeHtml(message)}</span>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // ---------------------------------------------------------------------
+        // 11. EVENT LISTENERS SETUP
+        // ---------------------------------------------------------------------
+        function bindEventListeners() {
+            // Theme toggle
+            document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+                const html = document.documentElement;
+                html.classList.toggle('dark');
+                renderCharts(); // Re-render charts so grid/axis colors match theme
+            });
+
+            // Open Add Receipt modal
+            document.getElementById('btn-open-add-modal').addEventListener('click', openAddReceiptModal);
+            document.getElementById('btn-empty-add').addEventListener('click', openAddReceiptModal);
+
+            // Export CSV
+            document.getElementById('btn-export-csv').addEventListener('click', exportReceiptsToCSV);
+
+            // Sample Data actions
+            document.getElementById('btn-clear-samples').addEventListener('click', () => {
+                openConfirmModal(
+                    "Clear Sample Receipts?",
+                    "This will remove all pre-populated sample receipts while keeping any personal receipts you created.",
+                    clearSampleReceipts
+                );
+            });
+            document.getElementById('btn-load-samples').addEventListener('click', loadSampleReceiptsToFirestore);
+            document.getElementById('btn-empty-samples').addEventListener('click', loadSampleReceiptsToFirestore);
+
+            // Chart type switcher (Bar vs Line)
+            document.querySelectorAll('.chart-type-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    appState.timelineChartType = btn.dataset.chartType;
+                    document.querySelectorAll('.chart-type-btn').forEach(b => {
+                        b.className = 'chart-type-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all';
+                    });
+                    btn.className = 'chart-type-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all';
+                    renderCharts();
+                });
+            });
+
+            // Filter & Sort inputs
+            document.getElementById('filter-search').addEventListener('input', (e) => {
+                appState.filters.search = e.target.value;
+                applyFiltersAndSort();
+                renderReceiptsTable();
+            });
+
+            document.getElementById('filter-category').addEventListener('change', (e) => {
+                appState.filters.category = e.target.value;
+                applyFiltersAndSort();
+                renderReceiptsTable();
+            });
+
+            document.getElementById('filter-date-from').addEventListener('change', (e) => {
+                appState.filters.dateFrom = e.target.value;
+                applyFiltersAndSort();
+                renderReceiptsTable();
+            });
+
+            document.getElementById('filter-date-to').addEventListener('change', (e) => {
+                appState.filters.dateTo = e.target.value;
+                applyFiltersAndSort();
+                renderReceiptsTable();
+            });
+
+            document.getElementById('filter-sort').addEventListener('change', (e) => {
+                appState.filters.sort = e.target.value;
+                applyFiltersAndSort();
+                renderReceiptsTable();
+            });
+
+            document.getElementById('btn-reset-filters').addEventListener('click', () => {
+                appState.filters = {
+                    search: '',
+                    category: 'ALL',
+                    dateFrom: '',
+                    dateTo: '',
+                    sort: 'date-desc'
+                };
+                document.getElementById('filter-search').value = '';
+                document.getElementById('filter-category').value = 'ALL';
+                document.getElementById('filter-date-from').value = '';
+                document.getElementById('filter-date-to').value = '';
+                document.getElementById('filter-sort').value = 'date-desc';
+                applyFiltersAndSort();
+                renderReceiptsTable();
+            });
+
+            // Table Row & Action Button Delegation
+            document.getElementById('receipts-table-body').addEventListener('click', (e) => {
+                const actionBtn = e.target.closest('button[data-action]');
+                if (actionBtn) {
+                    const action = actionBtn.dataset.action;
+                    const id = actionBtn.dataset.id;
+                    if (action === 'preview') openImageLightbox(id);
+                    if (action === 'view') openReceiptDetailModal(id);
+                    if (action === 'edit') openEditReceiptModal(id);
+                    if (action === 'delete') {
+                        openConfirmModal(
+                            "Delete Receipt?",
+                            "Are you sure you want to permanently delete this receipt?",
+                            () => deleteReceiptById(id)
+                        );
+                    }
+                    return;
+                }
+
+                const row = e.target.closest('tr[data-row-id]');
+                if (row) {
+                    openReceiptDetailModal(row.dataset.rowId);
+                }
+            });
+
+            // Detail Modal Preview & Zoom triggers
+            document.getElementById('btn-detail-preview-zoom').addEventListener('click', () => {
+                if (appState.selectedReceiptId) {
+                    openImageLightbox(appState.selectedReceiptId);
+                }
+            });
+            document.getElementById('detail-attachment-visual').addEventListener('click', () => {
+                if (appState.selectedReceiptId) {
+                    openImageLightbox(appState.selectedReceiptId);
+                }
+            });
+
+            // Lightbox Zoom Controls
+            document.getElementById('btn-zoom-in').addEventListener('click', () => adjustLightboxZoom(0.25));
+            document.getElementById('btn-zoom-out').addEventListener('click', () => adjustLightboxZoom(-0.25));
+            document.getElementById('btn-zoom-reset').addEventListener('click', resetLightboxZoom);
+            document.getElementById('btn-zoom-fit').addEventListener('click', fitLightboxToScreen);
+            document.getElementById('btn-zoom-reset-mobile').addEventListener('click', resetLightboxZoom);
+            document.getElementById('btn-zoom-fit-mobile').addEventListener('click', fitLightboxToScreen);
+
+            // Lightbox Mouse Wheel Zoom & Click-and-Drag Panning
+            const lightboxViewport = document.getElementById('lightbox-viewport');
+            const lightboxStage = document.getElementById('lightbox-stage');
+
+            lightboxViewport.addEventListener('wheel', (e) => {
+                if (!appState.lightbox.isOpen) return;
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 0.2 : -0.2;
+                adjustLightboxZoom(delta);
+            }, { passive: false });
+
+            lightboxViewport.addEventListener('mousedown', (e) => {
+                if (!appState.lightbox.isOpen) return;
+                // Close if clicking directly on the dark backdrop outside the stage
+                if (e.target === lightboxViewport) {
+                    closeModal('image-lightbox-modal');
+                    return;
+                }
+                appState.lightbox.isDragging = true;
+                appState.lightbox.startX = e.clientX - appState.lightbox.panX;
+                appState.lightbox.startY = e.clientY - appState.lightbox.panY;
+                lightboxStage.classList.remove('transition-transform', 'duration-150');
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!appState.lightbox.isDragging) return;
+                appState.lightbox.panX = e.clientX - appState.lightbox.startX;
+                appState.lightbox.panY = e.clientY - appState.lightbox.startY;
+                applyLightboxTransform();
+            });
+
+            window.addEventListener('mouseup', () => {
+                if (appState.lightbox.isDragging) {
+                    appState.lightbox.isDragging = false;
+                    lightboxStage.classList.add('transition-transform', 'duration-150');
+                }
+            });
+
+            // Touch Pan Support for Mobile
+            lightboxViewport.addEventListener('touchstart', (e) => {
+                if (!appState.lightbox.isOpen || e.touches.length !== 1) return;
+                const touch = e.touches[0];
+                appState.lightbox.isDragging = true;
+                appState.lightbox.startX = touch.clientX - appState.lightbox.panX;
+                appState.lightbox.startY = touch.clientY - appState.lightbox.panY;
+                lightboxStage.classList.remove('transition-transform', 'duration-150');
+            }, { passive: true });
+
+            lightboxViewport.addEventListener('touchmove', (e) => {
+                if (!appState.lightbox.isDragging || e.touches.length !== 1) return;
+                const touch = e.touches[0];
+                appState.lightbox.panX = touch.clientX - appState.lightbox.startX;
+                appState.lightbox.panY = touch.clientY - appState.lightbox.startY;
+                applyLightboxTransform();
+            }, { passive: true });
+
+            lightboxViewport.addEventListener('touchend', () => {
+                appState.lightbox.isDragging = false;
+                lightboxStage.classList.add('transition-transform', 'duration-150');
+            });
+
+            // Attachment upload & simulated scan
+            document.getElementById('receipt-file-input').addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const sessionKey = crypto.randomUUID();
+                sessionImageUrls.set(sessionKey, URL.createObjectURL(file));
+                appState.currentAttachment = {
+                    name: file.name,
+                    simulated: false,
+                    sessionKey
+                };
+                updateAttachmentPreviewUI();
+            });
+
+            document.getElementById('btn-simulate-scan').addEventListener('click', () => {
+                const merchant = document.getElementById('receipt-merchant').value.trim() || 'receipt';
+                const cleanName = merchant.toLowerCase().replace(/[^a-z0-9]/g, '_') + '_scan.jpg';
+                appState.currentAttachment = {
+                    name: cleanName,
+                    simulated: true
+                };
+                updateAttachmentPreviewUI();
+                showToast("Digital receipt preview generated.", "info");
+            });
+
+            document.getElementById('btn-remove-attachment').addEventListener('click', () => {
+                appState.currentAttachment = null;
+                document.getElementById('receipt-file-input').value = '';
+                updateAttachmentPreviewUI();
+            });
+
+            // Save / Update Receipt Form Submission
+            document.getElementById('receipt-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const saveBtn = document.getElementById('btn-save-receipt');
+                saveBtn.disabled = true;
+
+                try {
+                    const existingId = document.getElementById('receipt-id').value || null;
+                    const existingReceipt = existingId ? appState.receipts.find(r => r.id === existingId) : null;
+
+                    const payload = {
+                        merchant: document.getElementById('receipt-merchant').value.trim(),
+                        date: document.getElementById('receipt-date').value,
+                        amount: parseFloat(document.getElementById('receipt-amount').value),
+                        category: document.getElementById('receipt-category').value,
+                        paymentMethod: document.getElementById('receipt-payment').value,
+                        notes: document.getElementById('receipt-notes').value.trim(),
+                        attachment: appState.currentAttachment,
+                        isSample: existingReceipt ? Boolean(existingReceipt.isSample) : false
+                    };
+
+                    await saveReceipt(payload, existingId);
+                    closeModal('receipt-form-modal');
+                } catch (err) {
+                    console.error("Failed to save receipt:", err);
+                    showToast("Error saving receipt. Please try again.", "error");
+                } finally {
+                    saveBtn.disabled = false;
+                }
+            });
+
+            // Detail Modal Edit & Delete buttons
+            document.getElementById('btn-detail-edit').addEventListener('click', () => {
+                const id = appState.selectedReceiptId;
+                closeModal('receipt-detail-modal');
+                if (id) openEditReceiptModal(id);
+            });
+
+            document.getElementById('btn-detail-delete').addEventListener('click', () => {
+                const id = appState.selectedReceiptId;
+                closeModal('receipt-detail-modal');
+                if (id) {
+                    openConfirmModal(
+                        "Delete Receipt?",
+                        "Are you sure you want to permanently delete this receipt?",
+                        () => deleteReceiptById(id)
+                    );
+                }
+            });
+
+            // Confirmation modal proceed action
+            document.getElementById('btn-confirm-proceed').addEventListener('click', async () => {
+                const cb = appState.confirmCallback;
+                closeModal('confirm-modal');
+                if (typeof cb === 'function') {
+                    await cb();
+                }
+            });
+
+            // Close modal triggers (backdrops & X/Cancel buttons)
+            document.querySelectorAll('[data-close-modal]').forEach(el => {
+                el.addEventListener('click', () => {
+                    closeModal(el.dataset.closeModal);
+                });
+            });
+
+            // Escape & Zoom Keyboard Shortcuts
+            document.addEventListener('keydown', (e) => {
+                if (appState.lightbox.isOpen) {
+                    if (e.key === '+' || e.key === '=') {
+                        e.preventDefault();
+                        adjustLightboxZoom(0.25);
+                        return;
+                    }
+                    if (e.key === '-' || e.key === '_') {
+                        e.preventDefault();
+                        adjustLightboxZoom(-0.25);
+                        return;
+                    }
+                    if (e.key === '0') {
+                        e.preventDefault();
+                        resetLightboxZoom();
+                        return;
+                    }
+                    if (e.key === 'Escape') {
+                        e.preventDefault();
+                        closeModal('image-lightbox-modal');
+                        return;
+                    }
+                }
+                if (e.key === 'Escape') {
+                    ['receipt-form-modal', 'receipt-detail-modal', 'confirm-modal', 'image-lightbox-modal'].forEach(closeModal);
+                }
+            });
+        }
+
+        // ---------------------------------------------------------------------
+        // 12. BOOTSTRAP APPLICATION
+        // ---------------------------------------------------------------------
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            bindEventListeners();
+            initFirebase();
+        });
+    </script>
+</body>
+</html>
