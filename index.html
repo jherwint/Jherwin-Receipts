@@ -988,13 +988,273 @@
             } catch (error) {
                 console.error("Firebase initialization error:", error);
                 updateSyncUI(false, "Local Session");
-                showToast("No cloud DB connected yet. Click 'DB Config' to link Firebase.", "warning");
-                // Fallback so app remains usable even if config is absent
+                showToast(error.message || "No cloud DB connected yet. Click 'DB Config' to link Firebase.", "warning");
                 document.getElementById('table-loading-state').classList.add('hidden');
                 if (appState.receipts.length === 0) {
                     seedSamplesLocally();
                 }
             }
+        }
+
+        function updateSyncUI(isConnected, uidText) {
+            const indicator = document.getElementById('sync-indicator');
+            const statusText = document.getElementById('sync-status-text');
+            const userDisplay = document.getElementById('user-id-display');
+
+            if (isConnected) {
+                indicator.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                statusText.textContent = 'Cloud Synced';
+                userDisplay.textContent = uidText || 'Authenticated';
+            } else {
+                indicator.className = 'w-2 h-2 rounded-full bg-amber-500';
+                statusText.textContent = 'Local Mode';
+                userDisplay.textContent = uidText || 'Offline';
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 4. FIRESTORE REAL-TIME SUBSCRIPTION & CRUD OPERATIONS
+        // ---------------------------------------------------------------------
+        function getUserReceiptsCollection(userId) {
+            return collection(db, 'artifacts', appId, 'users', userId, 'receipts');
+        }
+
+        function subscribeToReceipts(userId) {
+            if (!db || !userId) return;
+            if (typeof unsubscribeReceipts === 'function') {
+                unsubscribeReceipts();
+            }
+
+            const receiptsCol = getUserReceiptsCollection(userId);
+            unsubscribeReceipts = onSnapshot(
+                receiptsCol,
+                async (snapshot) => {
+                    document.getElementById('table-loading-state').classList.add('hidden');
+                    const items = [];
+                    snapshot.forEach((docSnap) => {
+                        items.push({ id: docSnap.id, ...docSnap.data() });
+                    });
+
+                    // Seed sample receipts automatically on first ever visit
+                    if (!appState.isLoaded && items.length === 0) {
+                        appState.isLoaded = true;
+                        await loadSampleReceiptsToFirestore();
+                        return;
+                    }
+
+                    appState.isLoaded = true;
+                    appState.receipts = items;
+                    updateSampleBannerVisibility();
+                    refreshApp();
+                },
+                (error) => {
+                    console.error("Firestore subscription error:", error);
+                    document.getElementById('table-loading-state').classList.add('hidden');
+                    updateSyncUI(false, "Permission / Rule Error");
+                    showToast("Firestore error: Ensure Firestore is created & Anonymous Auth is enabled.", "error");
+                    if (appState.receipts.length === 0) {
+                        seedSamplesLocally();
+                    }
+                }
+            );
+        }
+
+        function seedSamplesLocally() {
+            appState.receipts = getSampleReceipts().map((r, idx) => ({
+                ...r,
+                id: `local-sample-${idx + 1}`
+            }));
+            updateSampleBannerVisibility();
+            refreshApp();
+        }
+
+        async function loadSampleReceiptsToFirestore() {
+            const samples = getSampleReceipts();
+            if (!db || !appState.user) {
+                seedSamplesLocally();
+                showToast("Loaded sample receipts locally.", "info");
+                return;
+            }
+            try {
+                const colRef = getUserReceiptsCollection(appState.user.uid);
+                for (const item of samples) {
+                    await addDoc(colRef, {
+                        ...item,
+                        createdAt: new Date().toISOString()
+                    });
+                }
+                showToast("Sample receipts loaded to cloud!", "success");
+            } catch (err) {
+                console.error("Error loading samples:", err);
+                showToast("Could not write samples to Firestore. Check Firestore rules.", "error");
+            }
+        }
+
+        async function clearSampleReceipts() {
+            const sampleItems = appState.receipts.filter(r => r.isSample);
+            if (sampleItems.length === 0) return;
+
+            if (!db || !appState.user) {
+                appState.receipts = appState.receipts.filter(r => !r.isSample);
+                updateSampleBannerVisibility();
+                refreshApp();
+                showToast("Sample receipts cleared.", "info");
+                return;
+            }
+
+            try {
+                for (const item of sampleItems) {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'users', appState.user.uid, 'receipts', item.id));
+                }
+                showToast("Sample receipts removed.", "success");
+            } catch (err) {
+                console.error("Failed to clear samples:", err);
+                showToast("Error clearing sample receipts.", "error");
+            }
+        }
+
+        async function saveReceipt(payload, existingId = null) {
+            const cleanAttachment = payload.attachment
+                ? {
+                    name: payload.attachment.name,
+                    simulated: Boolean(payload.attachment.simulated),
+                    ...(payload.attachment.sessionKey ? { sessionKey: payload.attachment.sessionKey } : {})
+                }
+                : null;
+
+            const recordData = {
+                merchant: payload.merchant,
+                date: payload.date,
+                amount: Number(payload.amount) || 0,
+                category: payload.category,
+                paymentMethod: payload.paymentMethod,
+                notes: payload.notes,
+                attachment: cleanAttachment,
+                isSample: Boolean(payload.isSample),
+                updatedAt: new Date().toISOString()
+            };
+
+            if (!db || !appState.user) {
+                if (existingId) {
+                    const idx = appState.receipts.findIndex(r => r.id === existingId);
+                    if (idx !== -1) appState.receipts[idx] = { ...appState.receipts[idx], ...recordData };
+                    showToast("Receipt updated locally.", "success");
+                } else {
+                    appState.receipts.unshift({ id: `local-${crypto.randomUUID()}`, ...recordData });
+                    showToast("Receipt added locally.", "success");
+                }
+                updateSampleBannerVisibility();
+                refreshApp();
+                return;
+            }
+
+            if (existingId) {
+                const docRef = doc(db, 'artifacts', appId, 'users', appState.user.uid, 'receipts', existingId);
+                await updateDoc(docRef, recordData);
+                showToast("Receipt updated in cloud!", "success");
+            } else {
+                const colRef = getUserReceiptsCollection(appState.user.uid);
+                await addDoc(colRef, {
+                    ...recordData,
+                    createdAt: new Date().toISOString()
+                });
+                showToast("Receipt saved to cloud!", "success");
+            }
+        }
+
+        async function deleteReceiptById(receiptId) {
+            if (!db || !appState.user) {
+                appState.receipts = appState.receipts.filter(r => r.id !== receiptId);
+                updateSampleBannerVisibility();
+                refreshApp();
+                showToast("Receipt deleted.", "info");
+                return;
+            }
+
+            try {
+                await deleteDoc(doc(db, 'artifacts', appId, 'users', appState.user.uid, 'receipts', receiptId));
+                showToast("Receipt deleted from cloud.", "info");
+            } catch (err) {
+                console.error("Delete error:", err);
+                showToast("Failed to delete receipt.", "error");
+            }
+        }
+
+        function updateSampleBannerVisibility() {
+            const hasSamples = appState.receipts.some(r => r.isSample);
+            const banner = document.getElementById('sample-data-banner');
+            const loadBtn = document.getElementById('btn-load-samples');
+            if (hasSamples) {
+                banner.classList.remove('hidden');
+                loadBtn.classList.add('hidden');
+            } else {
+                banner.classList.add('hidden');
+                loadBtn.classList.remove('hidden');
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 5. FILTERING, SORTING & KPI CALCULATIONS
+        // ---------------------------------------------------------------------
+        function applyFiltersAndSort() {
+            const { search, category, dateFrom, dateTo, sort } = appState.filters;
+            const q = search.trim().toLowerCase();
+
+            let list = appState.receipts.filter(r => {
+                if (category !== 'ALL' && r.category !== category) return false;
+                if (dateFrom && r.date < dateFrom) return false;
+                if (dateTo && r.date > dateTo) return false;
+                if (q) {
+                    const hay = `${r.merchant || ''} ${r.notes || ''} ${r.paymentMethod || ''} ${r.category || ''}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            list.sort((a, b) => {
+                if (sort === 'date-desc') return (b.date || '').localeCompare(a.date || '');
+                if (sort === 'date-asc') return (a.date || '').localeCompare(b.date || '');
+                if (sort === 'amount-desc') return (Number(b.amount) || 0) - (Number(a.amount) || 0);
+                if (sort === 'amount-asc') return (Number(a.amount) || 0) - (Number(b.amount) || 0);
+                if (sort === 'merchant-asc') return (a.merchant || '').localeCompare(b.merchant || '');
+                return 0;
+            });
+
+            appState.filteredReceipts = list;
+        }
+
+        function updateDashboardKPIs() {
+            const receipts = appState.receipts;
+            const total = receipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+            const count = receipts.length;
+            const avg = count > 0 ? total / count : 0;
+
+            document.getElementById('kpi-total-spent').textContent = formatCurrency(total);
+            document.getElementById('kpi-receipt-count').textContent = count;
+            document.getElementById('kpi-count-sub').textContent = `Avg ${formatCurrency(avg)} per receipt`;
+
+            // Top category
+            const catTotals = {};
+            receipts.forEach(r => {
+                const c = r.category || 'Other';
+                catTotals[c] = (catTotals[c] || 0) + (Number(r.amount) || 0);
+            });
+            const topEntry = Object.entries(catTotals).sort((a, b) => b[1] - a[1])[0];
+            if (topEntry) {
+                document.getElementById('kpi-top-category').textContent = topEntry[0];
+                document.getElementById('kpi-top-cat-sub').textContent = `${formatCurrency(topEntry[1])} total spent`;
+            } else {
+                document.getElementById('kpi-top-category').textContent = '—';
+                document.getElementById('kpi-top-cat-sub').textContent = 'No expenses recorded yet';
+            }
+
+            // Monthly average
+            const uniqueMonths = new Set(receipts.map(r => (r.date || '').substring(0, 7)).filter(Boolean));
+            const monthlyAvg = uniqueMonths.size > 0 ? total / uniqueMonths.size : 0;
+            document.getElementById('kpi-monthly-avg').textContent = formatCurrency(monthlyAvg);
+            document.getElementById('kpi-monthly-sub').textContent = uniqueMonths.size > 0
+                ? `Across ${uniqueMonths.size} active month(s)`
+                : 'Based on active months';
         }
 
         // ---------------------------------------------------------------------
