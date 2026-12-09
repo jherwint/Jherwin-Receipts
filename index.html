@@ -2,8 +2,17 @@
 <html lang="en" class="light">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Jherwin's receipts">
     <title>Jherwin's receipts — Personal Receipt & Expense Tracker</title>
+    <!-- Static PWA Manifest & App Icon for PWABuilder & Android -->
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/svg+xml" href="./icon.svg">
+    <link rel="apple-touch-icon" href="./icon.svg">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter -->
@@ -103,6 +112,12 @@
                         <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-500"></i>
                         <span id="user-id-display" class="max-w-[110px] truncate">Authenticating...</span>
                     </div>
+
+                    <!-- Install Android / PWA App Button -->
+                    <button id="btn-install-app" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-all shadow-sm" title="Install as an Android App">
+                        <i data-lucide="smartphone" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Install App</span>
+                    </button>
 
                     <!-- Export CSV Button -->
                     <button id="btn-export-csv" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-750 transition-all shadow-sm" title="Download filtered receipts as CSV">
@@ -2133,8 +2148,52 @@
         // ---------------------------------------------------------------------
         // 12. BOOTSTRAP APPLICATION
         // ---------------------------------------------------------------------
+        // 12. PWA MANIFEST, SERVICE WORKER & ANDROID INSTALL PROMPT
+        // ---------------------------------------------------------------------
+        let deferredInstallPrompt = null;
+
+        function setupAndroidPWA() {
+            // Register static Service Worker for PWABuilder & offline caching
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('./sw.js').catch((err) => {
+                    console.warn('Service worker registration skipped:', err);
+                });
+            }
+
+            // Capture Android Chrome's native "Add to Home Screen / Install App" prompt
+            const installBtn = document.getElementById('btn-install-app');
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredInstallPrompt = e;
+                if (installBtn) installBtn.classList.remove('hidden');
+            });
+
+            if (installBtn) {
+                installBtn.addEventListener('click', async () => {
+                    if (!deferredInstallPrompt) return;
+                    deferredInstallPrompt.prompt();
+                    const { outcome } = await deferredInstallPrompt.userChoice;
+                    if (outcome === 'accepted') {
+                        showToast("Installing Jherwin's receipts to your device!", "success");
+                    }
+                    deferredInstallPrompt = null;
+                    installBtn.classList.add('hidden');
+                });
+            }
+
+            window.addEventListener('appinstalled', () => {
+                deferredInstallPrompt = null;
+                if (installBtn) installBtn.classList.add('hidden');
+                showToast("App installed successfully!", "success");
+            });
+        }
+
+        // ---------------------------------------------------------------------
+        // 13. BOOTSTRAP APPLICATION
+        // ---------------------------------------------------------------------
         window.addEventListener('DOMContentLoaded', () => {
             lucide.createIcons();
+            setupAndroidPWA();
             bindEventListeners();
             initFirebase();
         });
